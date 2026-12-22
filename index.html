@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="es-MX" data-tema="inicio">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="KYZEN: cada día es una oportunidad para evolucionar.">
+  <meta name="theme-color" content="#f7f6fb">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://generativelanguage.googleapis.com; object-src 'none'; base-uri 'none'">
+  <title>KYZEN</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="iconos/icono.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="iconos/icono-180.png">
+  <meta name="apple-mobile-web-app-title" content="KYZEN">
+  <link rel="stylesheet" href="css/estilos.css">
+  <link rel="modulepreload" href="js/app.js">
+  <link rel="modulepreload" href="js/almacen.js">
+  <link rel="modulepreload" href="js/ui.js">
+  <link rel="modulepreload" href="js/nucleo.js">
+  <link rel="modulepreload" href="js/vistas/inicio.js">
+  <link rel="modulepreload" href="js/vistas/progreso.js">
+  <link rel="modulepreload" href="js/vistas/fitness.js">
+  <link rel="modulepreload" href="js/vistas/nutricion.js">
+  <link rel="modulepreload" href="js/vistas/habitos.js">
+  <link rel="modulepreload" href="js/vistas/perfil.js">
+  <link rel="modulepreload" href="js/logica/fechas.js">
+  <link rel="modulepreload" href="js/logica/niveles.js">
+  <link rel="modulepreload" href="js/logica/racha.js">
+  <link rel="modulepreload" href="js/logica/nutricion.js">
+  <link rel="modulepreload" href="js/logica/entrenos.js">
+  <link rel="modulepreload" href="js/logica/mizaAI.js">
+  <link rel="modulepreload" href="js/datos/ejercicios.js">
+  <link rel="modulepreload" href="js/datos/recetas.js">
+  <link rel="modulepreload" href="js/datos/alimentos.js">
+</head>
+<body>
+  <main id="vista" tabindex="-1"></main>
+  <div id="descanso" hidden></div>
+  <nav id="nav" aria-label="Principal"></nav>
+  <dialog id="hoja"></dialog>
+  <div id="toast" popover="manual" role="status" aria-live="polite"></div>
+  <noscript>KYZEN necesita JavaScript para funcionar.</noscript>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

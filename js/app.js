@@ -1,0 +1,49 @@
+// Arranque y despacho de eventos.
+import { cargar, avisos } from './almacen.js';
+import { claveFecha } from './logica/fechas.js';
+import { acciones, envios, cambios, pintar, ir } from './nucleo.js';
+import { $, cerrarHoja, toast } from './ui.js';
+import './vistas/inicio.js';
+import './vistas/progreso.js';
+import './vistas/fitness.js';
+import './vistas/nutricion.js';
+import './vistas/habitos.js';
+import './vistas/perfil.js';
+
+acciones.ir = (el) => { cerrarHoja(); ir(el.dataset.valor); };
+acciones['cerrar-hoja'] = cerrarHoja;
+
+document.addEventListener('click', (e) => {
+  if (e.target.id === 'hoja') { cerrarHoja(); return; }
+  const el = e.target.closest('[data-accion]');
+  if (el && !el.disabled) acciones[el.dataset.accion]?.(el);
+});
+document.addEventListener('submit', (e) => {
+  const f = e.target.closest('[data-enviar]');
+  if (!f) return;
+  e.preventDefault();
+  envios[f.dataset.enviar]?.(Object.fromEntries(new FormData(f)), f);
+});
+document.addEventListener('input', (e) => { e.target.dataset.tocado = '1'; });
+document.addEventListener('change', (e) => { const el = e.target.closest('[data-cambio]'); if (el) cambios[el.dataset.cambio]?.(el); });
+// Elementos SVG interactivos: se activan también con teclado.
+document.addEventListener('keydown', (e) => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('g[data-accion]')) { e.preventDefault(); acciones[e.target.dataset.accion]?.(e.target); }
+});
+addEventListener('hashchange', () => { cerrarHoja(); pintar(); });
+
+avisos.alFallar = () => toast('No se pudo guardar. Exporta un respaldo y libera espacio.', 'error');
+avisos.alCambiarFuera = () => pintar();
+
+let hoy = claveFecha();
+const revisarDia = () => { if (!document.hidden && claveFecha() !== hoy) { hoy = claveFecha(); pintar(); } };
+document.addEventListener('visibilitychange', revisarDia);
+setInterval(revisarDia, 30000);
+
+await cargar();
+pintar();
+$('#vista').dataset.listo = '1';
+
+if ('serviceWorker' in navigator && isSecureContext) {
+  navigator.serviceWorker.register('sw.js').catch((e) => console.warn('KYZEN: sin modo offline.', e));
+}
