@@ -1,17 +1,21 @@
 // Estado y persistencia: localStorage es la fuente principal; IndexedDB guarda una copia espejo.
 import { claveFecha } from './logica/fechas.js';
+import { recordatoriosPorHorario, TIPOS } from './logica/recordatorios.js';
 
 const CLAVE = 'kyzen';
-export const VERSION_ESTADO = 1;
+export const VERSION_ESTADO = 2;
 
-const HABITOS = [
+export const HABITOS = [
   { id: 'biblia', nombre: 'Tiempo espiritual / Leer Biblia', icono: '📖', xp: 40, pilar: 'espiritual' },
   { id: 'entrenar', nombre: 'Entrenar', icono: '💪', xp: 40, pilar: 'salud' },
   { id: 'agua', nombre: 'Beber agua', icono: '💧', xp: 20, pilar: 'salud' },
   { id: 'bateria', nombre: 'Practicar batería', icono: '🥁', xp: 30, pilar: 'musica' },
   { id: 'estudiar', nombre: 'Estudiar', icono: '🎓', xp: 40, pilar: 'estudio' },
   { id: 'proyectos', nombre: 'Trabajar en proyectos', icono: '🚀', xp: 30, pilar: 'finanzas' },
+  { id: 'dormir', nombre: 'Dormir 8 horas', icono: '🌙', xp: 20, pilar: 'mental' },
+  { id: 'finanzas', nombre: 'Registrar mis gastos', icono: '💰', xp: 20, pilar: 'finanzas' },
 ];
+const HABITOS_BASE = HABITOS.slice(0, 6);
 const SUPLEMENTOS = [
   { id: 'proteina', nombre: 'Proteína en polvo' },
   { id: 'omega3', nombre: 'Omega 3' },
@@ -21,9 +25,11 @@ const SUPLEMENTOS = [
 export const estadoInicial = () => ({
   version: VERSION_ESTADO,
   modificado: 0,
-  perfil: { nombre: 'Miza', peso: null, estatura: null, edad: null, sexo: 'h', objetivo: 'volumen', actividad: 'moderada', metaAgua: 8 },
-  ajustes: { tema: null, sonido: true, geminiKey: '', geminiModelo: 'gemini-2.5-flash' },
-  habitos: structuredClone(HABITOS),
+  perfil: { nombre: 'Invitado', peso: null, estatura: null, edad: null, sexo: 'h', complexion: 'media', objetivo: 'disciplina', entorno: 'ambos', diasSemana: 3, actividad: 'moderada', metaAgua: 8 },
+  bienvenida: { completada: false, paso: 1 },
+  recordatorios: recordatoriosPorHorario('tarde'),
+  ajustes: { tema: null, sonido: true, creador: false, geminiKey: '', geminiModelo: 'gemini-2.5-flash' },
+  habitos: structuredClone(HABITOS.filter((h) => ['entrenar', 'agua'].includes(h.id))), // punto de partida; se eligen en la bienvenida
   suplementos: structuredClone(SUPLEMENTOS),
   entrenos: [],
   dias: {},
@@ -37,7 +43,8 @@ const numero = (v, min, max, porDefecto = null) => {
   return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : porDefecto;
 };
 const opcion = (v, validas, porDefecto) => (validas.includes(v) ? v : porDefecto);
-const ID = /^[\w-]{1,60}$/;
+// RegExp.test convierte undefined en "undefined": solo se aceptan textos reales.
+const ID = { test: (v) => typeof v === 'string' && /^[\w-]{1,60}$/.test(v) };
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 const lista = (v) => (Array.isArray(v) ? v.filter(esObjeto) : []);
 const mapa = (v, valido) => Object.fromEntries(Object.entries(esObjeto(v) ? v : {}).filter(([k, x]) => ID.test(k) && valido(x)));
@@ -47,8 +54,11 @@ export function normalizar(crudo) {
   if (!esObjeto(crudo) || !esObjeto(crudo.perfil) || !esObjeto(crudo.dias)) throw new Error('El archivo no es un respaldo de KYZEN.');
   if (Number(crudo.version) > VERSION_ESTADO) throw new Error('El respaldo es de una versión más nueva de KYZEN. Actualiza la app primero.');
   const base = estadoInicial();
+  const v1 = !(Number(crudo.version) >= 2);
   const p = crudo.perfil;
   const a = esObjeto(crudo.ajustes) ? crudo.ajustes : {};
+  const b = esObjeto(crudo.bienvenida) ? crudo.bienvenida : {};
+  const r = esObjeto(crudo.recordatorios) ? crudo.recordatorios : {};
   const dias = {};
   for (const [fecha, d] of Object.entries(crudo.dias)) {
     if (!FECHA.test(fecha) || !esObjeto(d)) continue;
@@ -75,24 +85,37 @@ export function normalizar(crudo) {
       sueno: numero(d.sueno, 0, 24),
       descarga: d.descarga === true,
       pausas: numero(d.pausas, 0, 99, 0),
+      avisos: Object.fromEntries(Object.entries(esObjeto(d.avisos) ? d.avisos : {}).filter(([k, v]) => /^[a-z]+@\d\d:\d\d$/.test(k) && v === true)),
     };
   }
   return {
     version: VERSION_ESTADO,
     modificado: numero(crudo.modificado, 0, Number.MAX_SAFE_INTEGER, 0),
     perfil: {
-      nombre: texto(p.nombre, 40).trim() || 'Miza', peso: numero(p.peso, 25, 350), estatura: numero(p.estatura, 100, 250), edad: numero(p.edad, 10, 110),
-      sexo: opcion(p.sexo, ['h', 'm'], 'h'), objetivo: opcion(p.objetivo, ['volumen', 'definicion', 'mantenimiento'], 'mantenimiento'),
+      nombre: texto(p.nombre, 40).trim() || 'Invitado', peso: numero(p.peso, 25, 350), estatura: numero(p.estatura, 100, 250), edad: numero(p.edad, 10, 110),
+      sexo: opcion(p.sexo, ['h', 'm'], 'h'), objetivo: opcion(p.objetivo, ['volumen', 'definicion', 'mantenimiento', 'disciplina'], 'mantenimiento'),
+      complexion: opcion(p.complexion, ['delgada', 'media', 'robusta'], 'media'), entorno: opcion(p.entorno, ['casa', 'gym', 'ambos'], 'ambos'), diasSemana: Math.round(numero(p.diasSemana, 1, 7, 3)),
       actividad: opcion(p.actividad, ['ligera', 'moderada', 'alta'], 'moderada'), metaAgua: numero(p.metaAgua, 1, 20, 8),
     },
+    // Quien ya usaba la versión 1 conserva acceso a todo y no repite la bienvenida.
+    bienvenida: { completada: v1 || b.completada === true, paso: Math.round(numero(b.paso, 1, 5, 1)) },
+    recordatorios: {
+      activos: r.activos !== false,
+      ...Object.fromEntries(TIPOS.map((t) => {
+        const x = esObjeto(r[t]) ? r[t] : base.recordatorios[t];
+        const horas = (Array.isArray(x.horas) ? x.horas : []).filter((h) => /^([01]\d|2[0-3]):[0-5]\d$/.test(h)).slice(0, 12);
+        return [t, { activo: x.activo !== false, horas: horas.length === base.recordatorios[t].horas.length ? horas : base.recordatorios[t].horas }];
+      })),
+    },
     ajustes: {
+      creador: v1 || a.creador === true,
       tema: opcion(a.tema, ['inicio', 'disciplina', 'profesional', 'crecimiento', 'imparable', 'elite'], null),
       sonido: a.sonido !== false, geminiKey: texto(a.geminiKey, 200),
-      geminiModelo: /^[\w.-]{3,60}$/.test(a.geminiModelo) ? a.geminiModelo : base.ajustes.geminiModelo,
+      geminiModelo: typeof a.geminiModelo === 'string' && /^[\w.-]{3,60}$/.test(a.geminiModelo) ? a.geminiModelo : base.ajustes.geminiModelo,
     },
     habitos: Array.isArray(crudo.habitos)
       ? lista(crudo.habitos).filter((h) => ID.test(h.id)).map((h) => ({ id: h.id, nombre: texto(h.nombre, 60), icono: texto(h.icono, 8), xp: numero(h.xp, 20, 40, 20), pilar: texto(h.pilar, 20) }))
-      : base.habitos,
+      : structuredClone(HABITOS_BASE),
     suplementos: Array.isArray(crudo.suplementos)
       ? lista(crudo.suplementos).filter((s) => ID.test(s.id)).map((s) => ({ id: s.id, nombre: texto(s.nombre, 60) }))
       : base.suplementos,
@@ -127,48 +150,105 @@ async function enBD(modo, accion) {
   });
 }
 
-// ---------- API ----------
+// ---------- Cuentas y API ----------
+// Las cuentas separan perfiles en este dispositivo. No cifran los datos.
+const CLAVE_CUENTAS = 'kyzen-cuentas';
+export let cuentas = { modificado: 0, activa: null, lista: [] };
 export let estado = estadoInicial();
 export const avisos = { alFallar: () => {}, alCambiarFuera: () => {} };
+export const sesion = () => cuentas.lista.find((c) => c.id === cuentas.activa) ?? null;
+const claveEstado = (id) => `${CLAVE}:${id}`;
 
-export async function cargar() {
+function normalizarCuentas(c) {
+  if (!esObjeto(c) || !Array.isArray(c.lista)) throw new Error('Registro de cuentas ilegible');
+  return {
+    modificado: numero(c.modificado, 0, Number.MAX_SAFE_INTEGER, 0), activa: typeof c.activa === 'string' ? c.activa : null,
+    lista: lista(c.lista).filter((x) => ID.test(x.id)).map((x) => ({
+      id: x.id, nombre: texto(x.nombre, 40), usuario: texto(x.usuario, 120), invitado: x.invitado === true,
+      sal: typeof x.sal === 'string' ? x.sal : '', hash: typeof x.hash === 'string' ? x.hash : '',
+    })),
+  };
+}
+
+/** Lee la versión más reciente entre localStorage y su copia en IndexedDB. Devuelve null si no hay ninguna. */
+async function leer(claveLocal, claveBD, validar) {
   let local = null;
   let espejo = null;
-  const crudo = localStorage.getItem(CLAVE);
+  const crudo = localStorage.getItem(claveLocal);
   if (crudo) {
-    try { local = normalizar(JSON.parse(crudo)); } catch (e) {
+    try { local = validar(JSON.parse(crudo)); } catch (e) {
       // Nunca se pisa un dato ilegible: se aparta para poder rescatarlo.
-      localStorage.setItem(`${CLAVE}-danado-${Date.now()}`, crudo);
-      console.warn('KYZEN: estado local ilegible, se intentará la copia.', e);
+      localStorage.setItem(`${claveLocal}-danado-${Date.now()}`, crudo);
+      console.warn('KYZEN: dato local ilegible, se intentará la copia.', e);
     }
   }
   try {
     // Con datos locales válidos no se retrasa el arranque por una base lenta; sin ellos se espera más, porque la copia puede ser la única.
     const limite = new Promise((_, mal) => { setTimeout(() => mal(new Error('IndexedDB tardó demasiado')), local ? 1500 : 10000); });
-    const c = await Promise.race([enBD('readonly', (s) => s.get('estado')), limite]);
-    if (c) espejo = normalizar(JSON.parse(c));
+    const c = await Promise.race([enBD('readonly', (s) => s.get(claveBD)), limite]);
+    if (c) espejo = validar(JSON.parse(c));
   } catch (e) { console.warn('KYZEN: sin copia espejo.', e); }
-  estado = [local, espejo].filter(Boolean).sort((a, b) => b.modificado - a.modificado)[0] ?? estadoInicial();
-  navigator.storage?.persist?.().catch(() => {});
-  addEventListener('storage', (e) => {
-    if (e.key !== CLAVE || !e.newValue) return;
-    try { estado = normalizar(JSON.parse(e.newValue)); avisos.alCambiarFuera(); } catch { /* otra pestaña a medio escribir */ }
-  });
+  if (espejo && (!local || espejo.modificado > local.modificado)) {
+    try { localStorage.setItem(claveLocal, JSON.stringify(espejo)); } catch { /* sigue disponible en la copia */ }
+    return espejo;
+  }
+  return local;
 }
 
-export function guardar() {
-  estado.modificado = Date.now();
-  const json = JSON.stringify(estado);
+function escribir(claveLocal, claveBD, dato) {
+  dato.modificado = Date.now();
+  const json = JSON.stringify(dato);
   let guardado = true;
-  try { localStorage.setItem(CLAVE, json); } catch { guardado = false; }
-  enBD('readwrite', (s) => s.put(json, 'estado')).catch(() => { if (!guardado) avisos.alFallar(); });
+  try { localStorage.setItem(claveLocal, json); } catch { guardado = false; }
+  return enBD('readwrite', (s) => s.put(json, claveBD)).catch(() => { if (!guardado) avisos.alFallar(); });
+}
+export const guardar = () => (sesion() ? escribir(claveEstado(cuentas.activa), `estado:${cuentas.activa}`, estado) : Promise.resolve());
+export const guardarCuentas = () => escribir(CLAVE_CUENTAS, 'cuentas', cuentas);
+
+/** Activa una cuenta y carga sus datos. */
+export async function activar(id) {
+  const guardado = await leer(claveEstado(id), `estado:${id}`, normalizar);
+  cuentas.activa = id;
+  estado = guardado ?? { ...estadoInicial(), perfil: { ...estadoInicial().perfil, nombre: sesion().nombre } };
+  await guardarCuentas();
+}
+
+/** Registra una cuenta nueva con un estado vacío y la deja activa. */
+export async function agregarCuenta(cuenta, inicial = estadoInicial()) {
+  cuentas.lista.push(cuenta);
+  cuentas.activa = cuenta.id;
+  estado = inicial;
+  estado.perfil.nombre = cuenta.nombre;
+  await Promise.all([guardar(), guardarCuentas()]);
+}
+
+export async function cargar() {
+  const registro = await leer(CLAVE_CUENTAS, 'cuentas', normalizarCuentas);
+  if (registro) {
+    cuentas = registro;
+    if (sesion()) await activar(cuentas.activa);
+  } else {
+    // Datos de la versión 1, cuando no había cuentas: se adoptan tal cual.
+    const previo = await leer(CLAVE, 'estado', normalizar);
+    if (previo) await agregarCuenta({ id: 'local', nombre: previo.perfil.nombre, usuario: '', invitado: false, sal: '', hash: '' }, previo);
+  }
+  navigator.storage?.persist?.().catch(() => {});
+  addEventListener('storage', (e) => {
+    if (e.key === CLAVE_CUENTAS && e.newValue) {
+      // Otra pestaña cambió de sesión: se recarga solo si afecta a la cuenta abierta aquí.
+      try { if (JSON.parse(e.newValue).activa !== cuentas.activa) location.reload(); } catch { /* a medio escribir */ }
+      return;
+    }
+    if (!sesion() || e.key !== claveEstado(cuentas.activa) || !e.newValue) return;
+    try { estado = normalizar(JSON.parse(e.newValue)); avisos.alCambiarFuera(); } catch { /* otra pestaña a medio escribir */ }
+  });
 }
 
 export const nuevoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
 /** Devuelve el día (creándolo si falta) con todos sus campos. */
 export function dia(fecha = claveFecha()) {
-  const vacio = { xp: {}, habitos: {}, checkin: null, comidas: [], agua: 0, suplementos: {}, sueno: null, descarga: false, pausas: 0 };
+  const vacio = { xp: {}, habitos: {}, checkin: null, comidas: [], agua: 0, suplementos: {}, sueno: null, descarga: false, pausas: 0, avisos: {} };
   return (estado.dias[fecha] = Object.assign(vacio, estado.dias[fecha]));
 }
 

@@ -60,3 +60,16 @@ Cualquier campo de un día puede faltar: la lógica debe tolerarlo.
 
 ## Publicación
 - https://mizkaytreules-ai.github.io/kyzen/ (GitHub Pages, rama `main`, repositorio público). Cada `git push` publica: subir antes `VERSION` en `sw.js`.
+
+## Cuentas, bienvenida y desbloqueos (v2, contrato)
+- Las cuentas son **locales**: separan perfiles en el dispositivo. No cifran los datos ni permiten recuperar la contraseña; la interfaz debe decirlo. La contraseña se guarda solo como PBKDF2 con sal y nunca sale en el respaldo.
+- Registro en `kyzen-cuentas`; estado de cada cuenta en `kyzen:<id>` (ambos con copia en IndexedDB). El estado v1 (`kyzen`) se adopta como cuenta `local` con todo visible y sin repetir la bienvenida.
+- Cambios al estado, `version: 2`:
+  - `perfil.objetivo`: `'volumen'|'definicion'|'mantenimiento'|'disciplina'`; nuevos `perfil.complexion: 'delgada'|'media'|'robusta'`, `perfil.entorno: 'casa'|'gym'|'ambos'`, `perfil.diasSemana: 1..7`.
+  - `ajustes.creador: bool` (Modo Creador: abre todo). `bienvenida: { completada: bool, paso: 1..5 }`.
+  - `recordatorios: { activos: bool, agua|comidas|entreno|habitos: { activo: bool, horas: ['HH:MM'] } }`.
+  - `dias[f].avisos: { 'tipo@HH:MM': true }` = recordatorio descartado ese día.
+- `js/logica/plan.js`: `OBJETIVOS` (`[id, nombre, descripción]`: Ganar masa muscular, Bajar grasa, Mantenerse en forma, Disciplina integral), `vasosRecomendados(peso)` (35 ml/kg en vasos de 250 ml, entero, límites 6..14; sin peso = 8), `actividadPorDias(dias)` (≤2 ligera, 3–5 moderada, ≥6 alta), `ordenarRecetas(recetas, objetivo)` → copia ordenada: volumen = más kcal; definicion = más proteína por kcal; resto = más proteína por peso mexicano.
+- `js/logica/nutricion.js`: `disciplina` = mantenimiento. Volumen en adultos: delgada +12 %, media (o sin dato) +10 %, robusta +7 %. Con IMC < 18.5, `definicion` no aplica déficit. Con IMC > 27, proteína y grasa se calculan sobre el peso equivalente a IMC 27.
+- `js/logica/recordatorios.js`: `TIPOS = ['agua','comidas','entreno','habitos']`, `recordatoriosPorHorario(horario)` (`'manana'|'tarde'|'noche'`) → configuración completa activa (comidas siempre 3 horas en orden desayuno, comida, cena; entreno y hábitos 1 hora según horario; agua 4 horas), `recordatoriosPendientes(estado, ahora: Date)` → `[{ clave:'tipo@HH:MM', tipo, hora, icono, titulo, texto, destino }]` (destino: `'nutricion'|'entrenar'|'habitos'`). Pendiente = la hora ya llegó hace ≤ 90 min, no descartado, tipo y general activos, y aún hace falta: agua < meta; comida de ese momento sin registrar; sin entreno ni hábito `entrenar` hecho ni descarga; algún hábito sin marcar y sin descarga. Máximo uno por tipo: el más reciente.
+- `js/logica/desbloqueos.js`: `FUNCIONES` (`{id,nombre,nivel}`: tecnica 3 "Guía de Técnica", reemplazos 5 "Buscador de Reemplazos", records 8 "Récords Personales", gemini 12 "Conexión con Gemini"), `desbloqueada(id, nivel, creador)`, `temaDisponible(idTema, nivel, creador)` (usa `TEMAS`), `nuevasEntre(antes, ahora)` → funciones con `antes < nivel ≤ ahora`.

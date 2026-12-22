@@ -153,3 +153,24 @@ details summary { min-height: 44px; display: flex; align-items: center; cursor: 
   #hoja { margin: auto; border-radius: 24px; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* ---------- Acceso, bienvenida, candados y recordatorios ---------- */
+#vista.privada { max-width: 480px; min-height: 100dvh; grid-template-columns: minmax(0, 1fr); align-content: center; padding-bottom: 32px; }
+.portada { text-align: center; display: grid; justify-items: center; gap: 8px; padding: 8px 0; }
+.portada h1 { font-size: 2.1rem; letter-spacing: .12em; }
+.pasos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.pasos i { height: 6px; border-radius: 6px; background: var(--panel2); }
+.pasos .hecho { background: var(--acento); }
+fieldset { border: 0; padding: 0; min-width: 0; display: grid; gap: 8px; }
+legend { padding: 0 0 8px; font-size: .92rem; font-weight: 650; color: var(--texto); }
+.eleccion { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 10px 14px; border: 1.5px solid var(--borde); border-radius: 14px; background: var(--panel); color: var(--texto); font-size: .95rem; cursor: pointer; }
+.eleccion input { flex: none; width: 20px; height: 20px; accent-color: var(--acento); }
+.eleccion:has(:checked) { border-color: var(--acento); background: var(--panel2); }
+.enlinea { grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); }
+.enlinea legend { grid-column: 1 / -1; }
+.candado { display: flex; align-items: center; gap: 12px; padding: 12px; border: 1.5px dashed var(--borde); border-radius: 14px; font-size: .95rem; }
+.campana { position: relative; }
+.campana b { position: absolute; top: -2px; right: -2px; min-width: 20px; padding: 1px 5px; border-radius: 10px; background: var(--acento); color: var(--sobre); font-size: .72rem; }
+.fila > .fija { flex: none; }
+.enlinea .eleccion { padding: 10px; gap: 8px; overflow-wrap: normal; }
+.horas { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }

@@ -6,6 +6,7 @@ import { vistas, acciones, envios, PILARES, nivelActual, rango, cambiar, marcarH
 import { $, $$, esc, num, logo, barra, abrirHoja, cerrarHoja, fechaCorta } from '../ui.js';
 import { tarjetaRadar } from './progreso.js';
 import { abrirPestana } from './fitness.js';
+import { tarjetaRecordatorios, campana } from '../avisos.js';
 
 const ANIMOS = [[1, '😔', 'Difícil'], [2, '😴', 'Cansado'], [3, '😐', 'Normal'], [4, '🙂', 'Bien'], [5, '😄', 'Genial']];
 
@@ -22,7 +23,8 @@ vistas.inicio = {
     const hechos = estado.habitos.filter((h) => d.habitos[h.id] === 'hecho').length;
     return `
     <header class="todo fila"><div><small>${esc(fechaCorta(hoy, { weekday: 'long', day: 'numeric', month: 'long' }))}</small>
-      <h1>Hola, ${esc(estado.perfil.nombre)} — Un día a la vez</h1></div>${logo(rango(), 54)}</header>
+      <h1>Hola, ${esc(estado.perfil.nombre)} — Un día a la vez</h1></div><div class="fila fija">${campana()}${logo(rango(), 54)}</div></header>
+    ${tarjetaRecordatorios()}
     <section class="tarjeta">
       <div class="fila"><div><small>Nivel</small><div class="numero grande">${n.nivel}</div></div>
         <div style="text-align:right"><small>Racha</small><div class="numero grande">🔥 ${racha.actual} <small>${racha.actual === 1 ? 'día' : 'días'}</small></div></div></div>

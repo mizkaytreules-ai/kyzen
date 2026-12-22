@@ -3,12 +3,14 @@ import { RECETAS } from '../datos/recetas.js';
 import { analizarComida } from '../datos/alimentos.js';
 import { claveFecha } from '../logica/fechas.js';
 import { calcularMacros } from '../logica/nutricion.js';
-import { acciones, envios, pintar, cambiar, marcarHabito } from '../nucleo.js';
+import { OBJETIVOS as PLANES, ordenarRecetas } from '../logica/plan.js';
+import { acciones, envios, pintar, cambiar, marcarHabito, abierta, candado } from '../nucleo.js';
 import { $, esc, num, barra, segmentos, opciones, abrirHoja, cerrarHoja, toast } from '../ui.js';
 import { listaConsejos } from './inicio.js';
 
 const MOMENTOS = [['desayuno', 'Desayuno'], ['comida', 'Comida'], ['cena', 'Cena'], ['snack', 'Snack']];
-export const OBJETIVOS = [['volumen', 'Volumen limpio'], ['definicion', 'Definición'], ['mantenimiento', 'Mantenimiento']];
+export const OBJETIVOS = PLANES.map(([id, nombre]) => [id, nombre]);
+const CRITERIO = { volumen: 'Primero las que más energía aportan, para ganar masa muscular.', definicion: 'Primero las que dan más proteína por caloría, para bajar grasa.' };
 let filtro = 'snack';
 let propuestas = null;
 let analisis = null;
@@ -22,7 +24,7 @@ export function renderNutricion() {
   const p = estado.perfil;
   const m = calcularMacros(p);
   const t = totales();
-  const recetas = propuestas ?? RECETAS.filter((r) => r.momento === filtro);
+  const recetas = propuestas ?? ordenarRecetas(RECETAS.filter((r) => r.momento === filtro), p.objetivo);
   return `
   <section class="tarjeta"><h2>Tu meta diaria</h2>
     ${m ? `<div class="tres"><div><div class="numero grande">${num(m.kcal)}</div><small>kcal</small></div><div><div class="numero grande">${num(m.proteina)}</div><small>g proteína</small></div><div><div class="numero">${num(m.carbos)} / ${num(m.grasa)}</div><small>g carbos / grasa</small></div></div>
@@ -48,13 +50,13 @@ export function renderNutricion() {
     <form data-enviar="suplemento" class="fila"><input name="nombre" id="sup-nombre" class="crece" aria-label="Nuevo suplemento" placeholder="Agregar suplemento" required maxlength="60"><button class="boton">Agregar</button></form>
     <small>Son opcionales. Toma solo los que ya usas o te recomendó un profesional.</small>
   </section>
-  <section class="tarjeta"><div class="fila"><h2>Recetas económicas</h2><button class="boton" data-accion="proponer">Propónme 3</button></div>
+  <section class="tarjeta"><div class="fila"><h2>Comidas y snacks</h2><button class="boton" data-accion="proponer">Propónme 3</button></div>
     ${segmentos('momento', MOMENTOS, propuestas ? '' : filtro)}
-    ${propuestas ? '<small>Elegidas según la hora y la proteína que te falta hoy.</small>' : ''}
+    <small>${propuestas ? 'Elegidas según la hora y la proteína que te falta hoy.' : CRITERIO[p.objetivo] ?? 'Primero las que dan más proteína por tu dinero.'}</small>
     <ul class="lista">${recetas.map((r) => `<li><button class="enlace" style="width:100%" data-accion="receta" data-valor="${esc(r.id)}">${esc(r.nombre)}<br><small>${num(r.kcal)} kcal · ${num(r.proteina)} g proteína · ~$${num(r.costo)} · ${num(r.minutos)} min</small></button></li>`).join('')}</ul>
   </section>
   <section class="tarjeta"><h2>Miza AI</h2>${listaConsejos()}
-    ${estado.ajustes.geminiKey ? `<form data-enviar="preguntar"><label>Pregúntale a Gemini<textarea id="ia-texto" name="texto" required maxlength="1000" placeholder="¿Qué ceno con 40 pesos y mucha proteína?"></textarea></label><button class="boton principal">Preguntar</button></form><small>Tu pregunta y tus metas de hoy se envían a Google.</small>` : '<small>Funciona sin internet con tus propios datos. Para hacerle preguntas, conecta tu clave de Gemini en Perfil.</small>'}
+    ${!abierta('gemini') ? candado('gemini') : estado.ajustes.geminiKey ? `<form data-enviar="preguntar"><label>Pregúntale a Gemini<textarea id="ia-texto" name="texto" required maxlength="1000" placeholder="¿Qué ceno con 40 pesos y mucha proteína?"></textarea></label><button class="boton principal">Preguntar</button></form><small>Tu pregunta y tus metas de hoy se envían a Google.</small>` : '<small>Funciona sin internet con tus propios datos. Para hacerle preguntas, conecta tu clave de Gemini en Perfil.</small>'}
     <div class="respuesta" id="ia-respuesta" aria-live="polite">${esc(respuesta)}</div>
   </section>`;
 }

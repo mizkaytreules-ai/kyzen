@@ -69,17 +69,173 @@ async function abrir(nombre, { ancho = 390, alto = 844 } = {}) {
     enviar: (f) => p.js(`(()=>{const f=document.querySelector('[data-enviar="${f}"]'); if(!f.checkValidity()) throw new Error('Formulario inválido: ${f}'); f.requestSubmit();})()`),
     texto: (sel = '#vista') => p.js(`document.querySelector(${JSON.stringify(sel)}).textContent`),
     ir: async (r) => { await p.clic(`#nav [data-valor="${r}"]`); await p.hasta(`document.querySelector('#nav [data-valor="${r}"]').hasAttribute('aria-current')`); },
-    guardado: () => p.js('JSON.parse(localStorage.getItem("kyzen"))'),
+    // Parte de datos de la versión 1 (sin cuentas): comprueba de paso que se adoptan sin repetir la bienvenida.
+    async entrar(ruta = '') {
+      await p.cargar();
+      await p.js(`localStorage.setItem('kyzen', JSON.stringify({ version: 1, modificado: 1, perfil: { nombre: 'Miza' }, dias: {}, recordatorios: { activos: false } }))`);
+      await p.cargar(ruta);
+    },
+    guardado: () => p.js('JSON.parse(localStorage.getItem("kyzen:" + JSON.parse(localStorage.getItem("kyzen-cuentas")).activa))'),
     async captura(n) { if (CAPTURAS) writeFileSync(join(CAPTURAS, `${n}.png`), Buffer.from((await c('Page.captureScreenshot', { format: 'png' })).data, 'base64')); },
-    async sinDesborde(donde) { assert.ok(await p.js('document.documentElement.scrollWidth <= innerWidth'), `${donde}: la página se desborda a lo ancho`); },
+    async sinDesborde(donde) { assert.ok(await p.js('document.documentElement.scrollWidth <= document.documentElement.clientWidth'), `${donde}: la página se desborda a lo ancho`); },
   };
   return p;
 }
 const xp = (e) => Object.values(e.dias).reduce((t, d) => t + Object.values(d.xp).reduce((a, b) => a + b, 0), 0);
 
 const escenarios = {
-  async 'inicio, check-in, hábitos y recarga'(p) {
+  async 'usuario nuevo de principio a fin'(p) {
+    const plano = () => p.js('document.querySelector("#vista").innerText');
+    const marcar = (nombre, valor) => p.clic(`[name="${nombre}"][value="${valor}"]`);
+    // 1) App limpia
+    await p.cargar('#perfil');
+    assert.match(await plano(), /KYZEN[\s\S]*Cada día es una oportunidad para evolucionar/);
+    assert.ok(await p.js('document.querySelector("#nav").hidden'), 'sin navegación antes de entrar');
+    await p.captura('acceso');
+    // 2) Crear cuenta
+    await p.poner('#a-nombre', 'Ana <i>'); await p.poner('#a-usuario', 'Ana@Correo.mx'); await p.poner('#a-clave', '12');
+    assert.equal(await p.js('document.querySelector("[data-enviar=crear-cuenta]").noValidate'), false);
+    await p.poner('#a-clave', '4821'); await p.enviar('crear-cuenta');
+    await p.hasta('!!document.querySelector("#b-peso")');
+    const registro = await p.js('localStorage.getItem("kyzen-cuentas")');
+    assert.ok(!registro.includes('4821') && registro.includes('ana@correo.mx'), 'la contraseña no se guarda en claro');
+    // 3) Cuestionario
+    await p.captura('paso-1');
+    await p.poner('#b-peso', 70); await p.poner('#b-estatura', 175); await p.poner('#b-edad', 25);
+    await marcar('sexo', 'h'); await marcar('complexion', 'media'); await p.enviar('paso');
+    await p.captura('paso-2');
+    await marcar('objetivo', 'definicion');
     await p.cargar();
+    assert.match(await plano(), /Paso 2 de 4/, 'el cuestionario se retoma al recargar');
+    await marcar('objetivo', 'definicion'); await p.enviar('paso');
+    await p.captura('paso-3');
+    await marcar('entorno', 'casa'); await p.poner('#b-dias', 4); await p.enviar('paso');
+    await p.captura('paso-4');
+    await marcar('habito', 'biblia');
+    await marcar('horario', 'noche');
+    await p.c('Emulation.setDeviceMetricsOverride', { width: 320, height: 640, deviceScaleFactor: 1, mobile: true });
+    await p.sinDesborde('paso 4 a 320px');
+    await p.c('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+    await p.enviar('paso');
+    // 4) Metas: Mifflin-St Jeor = 1673.75 × 1.55 × 0.85
+    const plan = await p.js('["kcal","proteina","agua"].map(x=>Number(document.querySelector("#plan-"+x).textContent.replace(/\\D/g,"")))');
+    assert.ok(Math.abs(plan[0] - 1673.75 * 1.55 * 0.85) < 3, `calorías: ${plan[0]}`);
+    assert.deepEqual(plan.slice(1), [126, 10]);
+    await p.captura('plan');
+    await p.clic('[data-accion="empezar"]');
+    assert.match(await plano(), /Hola, Ana <i> — Un día a la vez/);
+    await p.cargar();
+    assert.match(await plano(), /Hola, Ana <i>/, 'la sesión sigue al recargar');
+    let e = await p.guardado();
+    assert.deepEqual(e.habitos.map((h) => h.id), ['biblia', 'entrenar', 'agua']);
+    assert.deepEqual([e.perfil.objetivo, e.perfil.entorno, e.perfil.diasSemana, e.perfil.metaAgua], ['definicion', 'casa', 4, 10]);
+    // Candados del nivel 1
+    await p.ir('fitness');
+    assert.equal(await p.js('document.querySelector("[data-accion=entorno][data-valor=casa]").getAttribute("aria-pressed")'), 'true', 'el entorno viene del cuestionario');
+    await p.clic('[data-accion="pestana"][data-valor="records"]');
+    assert.match(await plano(), /Se abre en el nivel 8/);
+    await p.captura('candado');
+    await p.clic('[data-accion="pestana"][data-valor="ejercicios"]');
+    await p.clic('#lista-ejercicios [data-accion="reemplazar"]');
+    assert.match(await p.texto('#hoja'), /nivel 5/);
+    await p.clic('#lista-ejercicios [data-accion="ficha"]');
+    assert.match(await p.texto('#hoja'), /Lo esencial.*nivel 3/s);
+    await p.clic('[data-accion="cerrar-hoja"]');
+    await p.ir('perfil');
+    await p.clic('[data-accion="tema"][data-valor="elite"]');
+    assert.equal(await p.js('document.documentElement.dataset.tema'), 'inicio', 'tema superior bloqueado');
+    assert.ok(!(await p.js('!!document.querySelector("#g-key")')), 'Gemini bloqueado');
+    await p.clic('[data-accion="creador"]');
+    await p.clic('[data-accion="tema"][data-valor="elite"]');
+    assert.equal(await p.js('document.documentElement.dataset.tema'), 'elite', 'el Modo Creador abre todo');
+    assert.ok(await p.js('!!document.querySelector("#g-key")'));
+    await p.clic('[data-accion="creador"]');
+    assert.equal(await p.js('document.documentElement.dataset.tema'), 'inicio');
+    // 5) Comida, snacks, recordatorios y ejercicio
+    await p.ir('fitness');
+    await p.clic('[data-accion="pestana"][data-valor="nutricion"]');
+    await p.poner('#n-texto', '2 huevos y 3 tortillas'); await p.enviar('analizar');
+    assert.match(await plano(), /330 kcal/);
+    await p.clic('[data-accion="registrar-analisis"]');
+    await p.clic('[data-accion="momento"][data-valor="snack"]');
+    assert.ok(await p.js('document.querySelectorAll("[data-accion=receta]").length') >= 5);
+    assert.match(await plano(), /para bajar grasa/);
+    await p.captura('snacks');
+    await p.ir('inicio');
+    await p.clic('[data-accion="recordatorios"]');
+    const ahora = await p.js('(()=>{const d=new Date();return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")})()');
+    await p.poner('#hoja [name="agua-0"]', ahora);
+    await p.captura('recordatorios');
+    await p.enviar('recordatorios');
+    await p.hasta('!!document.querySelector("#recordatorios")');
+    assert.match(await p.texto('#toast'), /agua|recordatorios/i, 'se anuncia el recordatorio');
+    await p.captura('aviso');
+    const clave = `agua@${ahora}`;
+    await p.clic(`[data-accion="descartar-aviso"][data-valor="${clave}"]`);
+    assert.ok(!(await p.js(`!!document.querySelector('[data-accion="descartar-aviso"][data-valor="${clave}"]')`)), 'descartado');
+    await p.ir('fitness');
+    await p.clic('[data-accion="pestana"][data-valor="entrenar"]');
+    await p.poner('#s-peso', 10); await p.poner('#s-reps', 12); await p.enviar('serie');
+    assert.match(await plano(), /Semana: 1\/4 días/);
+    await p.ir('inicio');
+    await p.clic('[data-accion="abrir-checkin"]'); await p.enviar('checkin');
+    assert.match(await p.texto('#hoja'), /Nivel 3.*Guía de Técnica/s, 'al subir de nivel se abre la técnica');
+    await p.captura('nivel-3');
+    await p.clic('[data-accion="cerrar-hoja"]');
+    // 6) Cerrar sesión, clave incorrecta, otro perfil y volver
+    e = await p.guardado();
+    const salir = async () => {
+      await p.ir('perfil');
+      await p.js('window.vieja = true');
+      await p.clic('[data-accion="salir"]');
+      await p.hasta('!window.vieja && !!document.querySelector("#vista")?.dataset.listo');
+    };
+    await salir();
+    assert.ok(!(await plano()).includes('Ana'), 'fuera de sesión no se muestran datos');
+    await p.captura('entrar');
+    await p.poner('#a-usuario', 'ana@correo.mx'); await p.poner('#a-clave', '0000'); await p.enviar('entrar');
+    await p.hasta('document.querySelector("#toast").classList.contains("error")');
+    assert.ok(await p.js('document.querySelector("#nav").hidden'), 'la clave incorrecta no entra');
+    await p.clic('[data-accion="invitado"]');
+    await p.hasta('!!document.querySelector("#b-peso")');
+    assert.equal(await p.js('document.querySelector("#b-peso").value'), '', 'el invitado no ve datos de Ana');
+    await p.js('window.vieja = true');
+    await p.clic('[data-accion="salir"]');
+    await p.hasta('!window.vieja && !!document.querySelector("#vista")?.dataset.listo');
+    await p.poner('#a-usuario', ' ANA@correo.mx '); await p.poner('#a-clave', '4821'); await p.enviar('entrar');
+    await p.hasta('!document.querySelector("#nav").hidden');
+    const { modificado: _a, ...antes } = e;
+    const { modificado: _b, ...despues } = await p.guardado();
+    assert.deepEqual(despues, antes, 'los datos siguen intactos');
+    assert.match(await plano(), /Hola, Ana <i>/);
+    await p.sinDesborde('inicio de usuario nuevo');
+    await p.captura('inicio-nuevo');
+  },
+  async 'invitado que crea cuenta y conserva su avance'(p) {
+    await p.cargar();
+    await p.clic('[data-accion="invitado"]');
+    await p.hasta('!!document.querySelector("#b-peso")');
+    await p.poner('#b-peso', 60); await p.poner('#b-estatura', 165); await p.poner('#b-edad', 16); await p.enviar('paso');
+    await p.enviar('paso'); await p.enviar('paso');
+    await p.clic('[name="habito"][value="biblia"]'); await p.enviar('paso');
+    assert.match(await p.texto(), /menor de 18/);
+    await p.clic('[data-accion="empezar"]');
+    await p.clic('[data-accion="habito-hoy"][data-valor="biblia"]');
+    await p.ir('perfil');
+    await p.poner('#a-usuario', 'luis'); await p.poner('#a-clave', 'secreto'); await p.enviar('proteger');
+    await p.hasta('document.querySelector("#vista").textContent.includes("Usuario: luis")');
+    await p.js('window.vieja = true');
+    await p.clic('[data-accion="salir"]');
+    await p.hasta('!window.vieja && !!document.querySelector("#vista")?.dataset.listo');
+    // Se borra localStorage: la cuenta y sus datos vuelven desde IndexedDB.
+    await p.js('localStorage.clear()');
+    await p.cargar();
+    await p.poner('#a-usuario', 'luis'); await p.poner('#a-clave', 'secreto'); await p.enviar('entrar');
+    await p.hasta('!document.querySelector("#nav").hidden');
+    assert.equal(xp(await p.guardado()), 40);
+  },
+  async 'inicio, check-in, hábitos y recarga'(p) {
+    await p.entrar();
     assert.match(await p.texto(), /Hola, Miza — Un día a la vez/);
     await p.captura('inicio-vacio');
     await p.clic('[data-accion="abrir-checkin"]');
@@ -109,7 +265,7 @@ const escenarios = {
     assert.match(await p.texto(), /🔥 1/, 'IndexedDB recupera los datos');
   },
   async 'hábitos semanales, sueño y descarga'(p) {
-    await p.cargar('#habitos');
+    await p.entrar('#habitos');
     const boton = '.semana .hoy[data-valor="estudiar"]';
     for (const esperado of ['hecho', 'saltado', undefined]) {
       await p.clic(boton);
@@ -136,7 +292,7 @@ const escenarios = {
     assert.equal(Object.values((await p.guardado()).dias)[0].pausas, 1);
   },
   async 'entrenamiento, cronómetro, récords y reemplazos'(p) {
-    await p.cargar('#fitness');
+    await p.entrar('#fitness');
     for (const entorno of ['gym', 'casa']) {
       await p.clic(`[data-accion="entorno"][data-valor="${entorno}"]`);
       for (const min of [20, 40, 60]) {
@@ -179,7 +335,7 @@ const escenarios = {
     await p.captura('tecnica');
     await p.clic('[data-accion="cerrar-hoja"]');
     // El registro de otro día aparece como "Anterior".
-    await p.js('(()=>{const e=JSON.parse(localStorage.kyzen); e.entrenos[0].fecha="2026-01-05"; e.modificado=Date.now()+9e5; localStorage.kyzen=JSON.stringify(e);})()');
+    await p.js('(()=>{const e=JSON.parse(localStorage["kyzen:local"]); e.entrenos[0].fecha="2026-01-05"; e.modificado=Date.now()+9e5; localStorage["kyzen:local"]=JSON.stringify(e);})()');
     const id = e.entrenos[0].series[0].ejercicioId;
     await p.cargar('#fitness');
     await p.clic('[data-accion="entorno"][data-valor="casa"]');
@@ -192,7 +348,7 @@ const escenarios = {
     assert.equal(e.entrenos.length, 1, 'borrar la última serie quita el entreno del día');
   },
   async 'nutrición, agua, recetas y Miza AI'(p) {
-    await p.cargar('#fitness');
+    await p.entrar('#fitness');
     await p.clic('[data-accion="pestana"][data-valor="nutricion"]');
     const metas = [];
     for (const o of ['definicion', 'mantenimiento', 'volumen']) {
@@ -233,7 +389,7 @@ const escenarios = {
     const bajadas = join(temporal, 'bajadas');
     mkdirSync(bajadas);
     await cdp('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: bajadas, browserContextId: p.browserContextId });
-    await p.cargar('#perfil');
+    await p.entrar('#perfil');
     const fondos = new Set();
     for (const t of ['inicio', 'disciplina', 'profesional', 'crecimiento', 'imparable', 'elite']) {
       await p.clic(`[data-accion="tema"][data-valor="${t}"]`);
@@ -274,7 +430,7 @@ const escenarios = {
     assert.deepEqual(await p.guardado(), e, 'un archivo inválido no toca los datos');
   },
   async 'pantallas sin desbordes en celular, iPad y laptop'(p) {
-    await p.cargar();
+    await p.entrar();
     for (const [ancho, alto] of [[320, 640], [390, 844], [820, 1180], [1366, 768]]) {
       await p.c('Emulation.setDeviceMetricsOverride', { width: ancho, height: alto, deviceScaleFactor: 1, mobile: ancho < 700 });
       for (const r of ['inicio', 'progreso', 'habitos', 'perfil', 'fitness']) {
@@ -286,8 +442,14 @@ const escenarios = {
     }
   },
   async 'instalable y sin internet'(p) {
+    await p.entrar();
+    // Una página abierta justo durante la instalación puede no quedar controlada; la siguiente apertura sí debe estarlo.
+    await p.hasta('navigator.serviceWorker.ready.then((r) => r.active?.state === "activated")');
     await p.cargar();
-    await p.hasta('navigator.serviceWorker.controller !== null');
+    await p.hasta('navigator.serviceWorker.controller !== null').catch(async (e) => {
+      const estado = await p.js(`(async()=>{const r=await navigator.serviceWorker.getRegistration(); const c=await caches.keys(); return JSON.stringify({instalando:r?.installing?.state,espera:r?.waiting?.state,activo:r?.active?.state,caches:c,archivos:c[0]?(await (await caches.open(c[0])).keys()).length:0})})()`);
+      throw new Error(`${e.message}\n  Service worker: ${estado}`);
+    });
     const { installabilityErrors } = await p.c('Page.getInstallabilityErrors');
     // El modo incógnito del contexto de prueba no cuenta como fallo de la app.
     assert.deepEqual(installabilityErrors.map((x) => x.errorId).filter((x) => x !== 'in-incognito'), []);

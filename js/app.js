@@ -3,6 +3,9 @@ import { cargar, avisos } from './almacen.js';
 import { claveFecha } from './logica/fechas.js';
 import { acciones, envios, cambios, pintar, ir } from './nucleo.js';
 import { $, cerrarHoja, toast } from './ui.js';
+import { vigilarRecordatorios } from './avisos.js';
+import './vistas/acceso.js';
+import './vistas/bienvenida.js';
 import './vistas/inicio.js';
 import './vistas/progreso.js';
 import './vistas/fitness.js';
@@ -43,7 +46,14 @@ setInterval(revisarDia, 30000);
 await cargar();
 pintar();
 $('#vista').dataset.listo = '1';
+vigilarRecordatorios();
 
 if ('serviceWorker' in navigator && isSecureContext) {
+  // Al publicarse una versión nueva se aplica cuando la app queda en segundo plano, sin interrumpir.
+  if (navigator.serviceWorker.controller) {
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      document.addEventListener('visibilitychange', () => { if (document.hidden && $('#descanso').hidden && !$('#hoja').open) location.reload(); });
+    });
+  }
   navigator.serviceWorker.register('sw.js').catch((e) => console.warn('KYZEN: sin modo offline.', e));
 }

@@ -1,8 +1,8 @@
-import { estado, darXP, quitarXP, nuevoId } from '../almacen.js';
+import { estado, darXP, quitarXP, nuevoId, sesion } from '../almacen.js';
 import { EJERCICIOS, GRUPOS } from '../datos/ejercicios.js';
-import { claveFecha } from '../logica/fechas.js';
+import { claveFecha, semanaDe } from '../logica/fechas.js';
 import { ejerciciosDe, reemplazos, generarRutina, ultimoRegistro, sugerencia, calcularPRs } from '../logica/entrenos.js';
-import { vistas, acciones, envios, cambios, cabecera, pintar, cambiar, marcarHabito, iniciarReloj } from '../nucleo.js';
+import { vistas, acciones, envios, cambios, cabecera, pintar, cambiar, marcarHabito, iniciarReloj, abierta, candado, protegida } from '../nucleo.js';
 import { $, esc, num, segmentos, opciones, abrirHoja, cerrarHoja, toast, fechaCorta } from '../ui.js';
 import { renderNutricion } from './nutricion.js';
 
@@ -12,13 +12,19 @@ const nombre = (id) => ej(id)?.nombre ?? id;
 const carga = (s) => `${s.peso ? `${num(s.peso, 2)} kg × ` : ''}${s.reps}${s.peso ? '' : ' reps'}`;
 
 // La rutina del día sobrevive a recargas, pero no forma parte del respaldo.
-const CLAVE_RUTINA = 'kyzen-rutina';
+const claveRutina = () => `kyzen-rutina:${sesion().id}`;
 let ui = { pestana: 'entrenar', entorno: 'gym', minutos: 40, enfoque: 'completo', ejercicio: 'sentadilla', descanso: 90, rutina: [], busqueda: '', grupo: '' };
-try {
-  const g = JSON.parse(localStorage.getItem(CLAVE_RUTINA));
+let lista = false;
+function prepararUI() {
+  if (lista) return;
+  lista = true;
+  ui.entorno = estado.perfil.entorno === 'casa' ? 'casa' : 'gym';
+  try {
+  const g = JSON.parse(localStorage.getItem(claveRutina()));
   if (g) ui = { ...ui, entorno: g.entorno === 'casa' ? 'casa' : 'gym', minutos: Number(g.minutos) || 40, enfoque: String(g.enfoque), rutina: g.fecha === claveFecha() && Array.isArray(g.rutina) ? g.rutina.filter((r) => ej(r.ejercicioId)) : [] };
-} catch { /* sin rutina previa */ }
-const recordarRutina = () => { try { localStorage.setItem(CLAVE_RUTINA, JSON.stringify({ fecha: claveFecha(), entorno: ui.entorno, minutos: ui.minutos, enfoque: ui.enfoque, rutina: ui.rutina })); } catch { /* no es crítico */ } };
+  } catch { /* sin rutina previa */ }
+}
+const recordarRutina = () => { try { localStorage.setItem(claveRutina(), JSON.stringify({ fecha: claveFecha(), entorno: ui.entorno, minutos: ui.minutos, enfoque: ui.enfoque, rutina: ui.rutina })); } catch { /* no es crítico */ } };
 
 export const abrirPestana = (p) => { ui.pestana = p; };
 const deHoy = () => estado.entrenos.filter((e) => e.fecha === claveFecha());
@@ -27,8 +33,9 @@ const anteriores = () => estado.entrenos.filter((e) => e.fecha < claveFecha());
 vistas.fitness = {
   titulo: 'Fitness y Nutrición',
   render() {
+    prepararUI();
     const cuerpo = { entrenar: renderEntrenar, ejercicios: renderEjercicios, records: renderRecords, nutricion: renderNutricion }[ui.pestana];
-    return `${cabecera('Fitness y Nutrición')}<div class="todo">${segmentos('pestana', [['entrenar', 'Entrenar'], ['ejercicios', 'Técnica'], ['records', 'Récords'], ['nutricion', 'Nutrición']], ui.pestana)}</div>${cuerpo()}`;
+    return `${cabecera('Fitness y Nutrición')}<div class="todo">${segmentos('pestana', [['entrenar', 'Entrenar'], ['ejercicios', abierta('tecnica') ? 'Técnica' : '🔒 Técnica'], ['records', abierta('records') ? 'Récords' : '🔒 Récords'], ['nutricion', 'Nutrición']], ui.pestana)}</div>${cuerpo()}`;
   },
 };
 
@@ -40,19 +47,22 @@ function renderEntrenar() {
   const consejo = sugerencia(anteriores(), e.id);
   const hoy = deHoy().flatMap((t) => t.series.map((s, i) => ({ ...s, t: t.id, i })));
   const ultima = hoy.filter((s) => s.ejercicioId === e.id).at(-1) ?? previo?.series.at(-1);
+  const semana = semanaDe(claveFecha());
+  const dias = new Set(estado.entrenos.filter((t) => semana.includes(t.fecha)).map((t) => t.fecha)).size;
+  const cambiarPor = abierta('reemplazos') ? '⇄' : '🔒';
   return `
-  <section class="tarjeta"><h2>Arma tu rutina</h2>
+  <section class="tarjeta"><div class="fila"><h2>Arma tu rutina</h2><span class="chip">Semana: ${dias}/${estado.perfil.diasSemana} días</span></div>
     ${segmentos('entorno', [['gym', 'Gimnasio Completo'], ['casa', 'En Casa']], ui.entorno)}
     ${ui.entorno === 'casa' ? '<small>Pesas y peso corporal</small>' : ''}
     ${segmentos('minutos', [[20, '20 min'], [40, '40 min'], [60, '60 min']], ui.minutos)}
     ${segmentos('enfoque', [['completo', 'Completo'], ['superior', 'Superior'], ['inferior', 'Inferior']], ui.enfoque)}
     <button class="boton principal" data-accion="generar">${ui.rutina.length ? 'Generar otra rutina' : 'Generar rutina'}</button>
     ${ui.rutina.length ? `<ol class="lista">${ui.rutina.map((r) => { const llevo = hoy.filter((s) => s.ejercicioId === r.ejercicioId).length;
-    return `<li class="fila"><button class="enlace crece" data-accion="elegir" data-valor="${esc(r.ejercicioId)}" data-descanso="${Number(r.descanso)}">${llevo >= r.series ? '✓ ' : ''}${esc(nombre(r.ejercicioId))}<br><small>${Number(r.series)} × ${esc(r.reps)} · descanso ${Number(r.descanso)} s · llevas ${llevo}</small></button><button class="redondo" data-accion="reemplazar" data-valor="${esc(r.ejercicioId)}" data-rutina="1" aria-label="Reemplazar ${esc(nombre(r.ejercicioId))}">⇄</button></li>`; }).join('')}</ol>` : ''}
+    return `<li class="fila"><button class="enlace crece" data-accion="elegir" data-valor="${esc(r.ejercicioId)}" data-descanso="${Number(r.descanso)}">${llevo >= r.series ? '✓ ' : ''}${esc(nombre(r.ejercicioId))}<br><small>${Number(r.series)} × ${esc(r.reps)} · descanso ${Number(r.descanso)} s · llevas ${llevo}</small></button><button class="redondo" data-accion="reemplazar" data-valor="${esc(r.ejercicioId)}" data-rutina="1" aria-label="Reemplazar ${esc(nombre(r.ejercicioId))}">${cambiarPor}</button></li>`; }).join('')}</ol>` : ''}
   </section>
   <section class="tarjeta" id="registro"><h2>Registrar serie</h2>
     <label>Ejercicio<select data-cambio="ejercicio">${GRUPOS.map((g) => { const l = disponibles.filter((x) => x.grupo === g); return l.length ? `<optgroup label="${esc(g)}">${opciones(l.map((x) => [x.id, x.nombre]), e.id)}</optgroup>` : ''; }).join('')}</select></label>
-    <div class="fila"><span class="chip">${esc(e.grupo)} · ${EQUIPO[e.equipo]}</span><div class="grupo"><button class="enlace" data-accion="ficha" data-valor="${e.id}">Técnica</button><button class="enlace" data-accion="reemplazar" data-valor="${e.id}">Reemplazar</button></div></div>
+    <div class="fila"><span class="chip">${esc(e.grupo)} · ${EQUIPO[e.equipo]}</span><div class="grupo"><button class="enlace" data-accion="ficha" data-valor="${e.id}">${abierta('tecnica') ? '' : '🔒 '}Técnica</button><button class="enlace" data-accion="reemplazar" data-valor="${e.id}">${abierta('reemplazos') ? '' : '🔒 '}Reemplazar</button></div></div>
     <div class="aviso">${previo ? `<strong>Anterior (${esc(fechaCorta(previo.fecha))}):</strong> ${previo.series.map((s) => `${carga(s)} @${s.rpe}`).join(' · ')}${consejo ? `<br>📈 ${esc(consejo)}` : ''}` : 'Primera vez con este ejercicio: elige un peso con el que te sobren 2 o 3 repeticiones.'}</div>
     <form data-enviar="serie"><div class="campos">
       <label>Peso (kg)<input id="s-peso" name="peso" type="number" inputmode="decimal" min="0" max="1000" step="any" required value="${ultima?.peso ?? (e.equipo === 'corporal' ? 0 : '')}"></label>
@@ -73,19 +83,25 @@ const plano = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerC
 function itemsEjercicios() {
   const q = plano(ui.busqueda.trim());
   const l = EJERCICIOS.filter((e) => (!ui.grupo || e.grupo === ui.grupo) && plano(`${e.nombre} ${e.grupo} ${EQUIPO[e.equipo]}`).includes(q));
-  return l.map((e) => `<li class="fila"><button class="enlace crece" data-accion="ficha" data-valor="${e.id}">${esc(e.nombre)}<br><small>${esc(e.grupo)} · ${EQUIPO[e.equipo]}</small></button><button class="redondo" data-accion="reemplazar" data-valor="${e.id}" aria-label="Reemplazos de ${esc(e.nombre)}">⇄</button></li>`).join('') || '<li><p>No hay ejercicios con esa búsqueda.</p></li>';
+  return l.map((e) => `<li class="fila"><button class="enlace crece" data-accion="ficha" data-valor="${e.id}">${esc(e.nombre)}<br><small>${esc(e.grupo)} · ${EQUIPO[e.equipo]}</small></button><button class="redondo" data-accion="reemplazar" data-valor="${e.id}" aria-label="Reemplazos de ${esc(e.nombre)}">${abierta('reemplazos') ? '⇄' : '🔒'}</button></li>`).join('') || '<li><p>No hay ejercicios con esa búsqueda.</p></li>';
 }
 const renderEjercicios = () => `<section class="tarjeta todo"><h2>Técnica y reemplazos</h2>
+  ${abierta('tecnica') ? '' : candado('tecnica')}${abierta('reemplazos') ? '' : candado('reemplazos')}
   <div class="campos"><label>Buscar<input type="search" id="buscar" value="${esc(ui.busqueda)}" placeholder="Sentadilla, mancuernas…"></label>
   <label>Grupo muscular<select data-cambio="grupo">${opciones([['', 'Todos'], ...GRUPOS.map((g) => [g, g])], ui.grupo)}</select></label></div>
   <ul class="lista" id="lista-ejercicios">${itemsEjercicios()}</ul></section>`;
 document.addEventListener('input', (e) => { if (e.target.id === 'buscar') { ui.busqueda = e.target.value; $('#lista-ejercicios').innerHTML = itemsEjercicios(); } });
 
 function renderRecords() {
+  if (!abierta('records')) return `<section class="tarjeta todo"><h2>Récords personales</h2>${candado('records')}<p>Tus series ya se guardan: al abrirlo verás tu mejor marca de cada ejercicio desde el primer día.</p></section>`;
   const prs = calcularPRs(estado.entrenos);
   return `<section class="tarjeta todo"><h2>Récords personales</h2>${prs.length ? `<table><thead><tr><th>Ejercicio</th><th>Mejor serie</th><th>1RM est.</th><th>Fecha</th></tr></thead><tbody>${prs.map((p) => `<tr><td><strong>${esc(nombre(p.ejercicioId))}</strong></td><td class="numero">${carga(p)}</td><td class="numero">${p.e1rm ? `${num(p.e1rm, 1)} kg` : '—'}</td><td>${esc(fechaCorta(p.fecha))}</td></tr>`).join('')}</tbody></table><small>1RM estimado con la fórmula de Epley. Es una referencia, no necesitas probarlo.</small>` : '<p>Tus récords aparecerán al registrar tus primeras series.</p>'}</section>`;
 }
 
+// Lo básico para entrenar sin lastimarse está siempre visible; el detalle se abre por nivel.
+const fichaBasica = (e) => `<span class="chip">${esc(e.grupo)} · ${EQUIPO[e.equipo]}</span>
+  <h3>Lo esencial</h3><ul class="tecnica"><li>${esc(e.tecnica[0])}</li></ul>
+  <p class="aviso">Usa un peso que controles. Si sientes dolor articular o punzante, detente.</p>${candado('tecnica')}`;
 const ficha = (e) => `<span class="chip">${esc(e.grupo)} · ${EQUIPO[e.equipo]}</span>
   <h3>Alineación</h3><ol class="tecnica">${e.tecnica.map((t) => `<li>${esc(t)}</li>`).join('')}</ol>
   <h3>Errores a evitar</h3><ul class="tecnica">${e.errores.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
@@ -113,11 +129,11 @@ acciones.elegir = (el) => {
 };
 cambios.ejercicio = (el) => { ui.ejercicio = el.value; pintar({ limpio: true }); };
 cambios.grupo = (el) => { ui.grupo = el.value; pintar(); };
-acciones.ficha = (el) => { const e = ej(el.dataset.valor); abrirHoja(e.nombre, ficha(e)); };
-acciones.reemplazar = (el) => {
+acciones.ficha = (el) => { const e = ej(el.dataset.valor); abrirHoja(e.nombre, abierta('tecnica') ? ficha(e) : fichaBasica(e)); };
+acciones.reemplazar = protegida('reemplazos', (el) => {
   const id = el.dataset.valor;
   abrirHoja(`En lugar de ${nombre(id)}`, `<ul class="lista">${reemplazos(id).map((e) => `<li class="fila"><div class="crece"><strong>${esc(e.nombre)}</strong><br><small>${esc(e.grupo)} · ${EQUIPO[e.equipo]}</small></div><button class="boton" data-accion="usar-reemplazo" data-valor="${e.id}" data-por="${esc(id)}" ${el.dataset.rutina ? 'data-rutina="1"' : ''}>Usar</button></li>`).join('')}</ul>`);
-};
+});
 acciones['usar-reemplazo'] = (el) => {
   const { valor, por, rutina } = el.dataset;
   if (rutina) {

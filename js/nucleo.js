@@ -1,6 +1,7 @@
 // Núcleo: pintado de vistas, navegación, XP y temporizador.
-import { estado, guardar, darXP, quitarXP, dia } from './almacen.js';
-import { nivelDesdeXP, temaDeNivel, xpTotal, TEMAS } from './logica/niveles.js';
+import { estado, guardar, darXP, quitarXP, dia, sesion } from './almacen.js';
+import { nivelDesdeXP, temaDeNivel, xpTotal, xpAcumulado, TEMAS } from './logica/niveles.js';
+import { FUNCIONES, desbloqueada, temaDisponible, nuevasEntre } from './logica/desbloqueos.js';
 import { $, $$, icono, logo, toast, abrirHoja, prepararAudio, alertaSonora, esc } from './ui.js';
 
 export const vistas = {};   // ruta → { titulo, render }
@@ -13,10 +14,29 @@ export const PILARES = [
   ['estudio', 'Estudio', 'Aprender algo hoy'], ['finanzas', 'Finanzas', 'Orden y proyectos'], ['musica', 'Música', 'Batería y práctica'],
 ];
 
-export const rutaActual = () => { const r = location.hash.slice(1); return vistas[r] ? r : 'inicio'; };
+const PRIVADAS = ['acceso', 'bienvenida']; // solo se muestran cuando toca, nunca por la dirección
+export const rutaActual = () => {
+  if (!sesion()) return 'acceso';
+  if (!estado.bienvenida.completada) return 'bienvenida';
+  const r = location.hash.slice(1);
+  return vistas[r] && !PRIVADAS.includes(r) ? r : 'inicio';
+};
 export const ir = (ruta) => { if (rutaActual() === ruta) pintar(); else location.hash = ruta; };
 export const nivelActual = () => nivelDesdeXP(xpTotal(estado));
-export const temaActivo = () => estado.ajustes.tema ?? temaDeNivel(nivelActual().nivel).id;
+export const temaAbierto = (id) => temaDisponible(id, nivelActual().nivel, estado.ajustes.creador);
+export const temaActivo = () => { const t = estado.ajustes.tema; return t && temaAbierto(t) ? t : temaDeNivel(nivelActual().nivel).id; };
+
+// ---------- Funciones que se abren por nivel ----------
+export const abierta = (id) => desbloqueada(id, nivelActual().nivel, estado.ajustes.creador);
+export const candado = (id) => {
+  const f = FUNCIONES.find((x) => x.id === id);
+  return `<div class="candado"><span aria-hidden="true">🔒</span><div><strong>${esc(f.nombre)}</strong><br><small>Se abre en el nivel ${f.nivel}. Te faltan ${Math.max(0, xpAcumulado(f.nivel) - xpTotal(estado)).toLocaleString('es-MX')} XP.</small></div></div>`;
+};
+/** Envuelve una acción: si la función sigue bloqueada, explica cómo abrirla. */
+export const protegida = (id, accion) => (el) => {
+  if (abierta(id)) return accion(el);
+  return abrirHoja('Función bloqueada', `${candado(id)}<p>Completa hábitos, registra tu día y entrena para subir de nivel.</p>`);
+};
 export const rango = () => Math.max(0, TEMAS.findIndex((t) => t.id === temaActivo()));
 export const cabecera = (titulo, detalle = '') => `<header class="todo fila"><div><h1>${esc(titulo)}</h1>${detalle ? `<p>${esc(detalle)}</p>` : ''}</div>${logo(rango(), 46)}</header>`;
 
@@ -53,6 +73,9 @@ export function pintar({ limpio = false } = {}) {
   for (const [id, valor] of campos) { const c = document.getElementById(id); if (c) { c.value = valor; c.dataset.tocado = '1'; } }
   for (const id of abiertos) { const d = document.getElementById(id); if (d) d.open = true; }
   if (foco) $(foco, v)?.focus({ preventScroll: true });
+  const privada = PRIVADAS.includes(ruta);
+  $('#nav').hidden = privada;
+  v.classList.toggle('privada', privada);
   $('#nav').innerHTML = [['inicio', 'Inicio'], ['progreso', 'Progreso'], ['fitness', 'Fitness'], ['habitos', 'Hábitos'], ['perfil', 'Perfil']]
     .map(([id, t]) => `<button data-accion="ir" data-valor="${id}"${id === ruta ? ' aria-current="page"' : ''}${id === 'fitness' ? ' aria-label="Fitness y Nutrición"' : ''}>${icono(id)}${t}</button>`).join('');
   document.title = `${vistas[ruta].titulo} · KYZEN`;
@@ -69,7 +92,9 @@ export function cambiar(accion, { mensaje = '', limpio = false } = {}) {
   const ahora = nivelActual().nivel;
   if (ahora > antes) {
     const tema = temaDeNivel(ahora);
-    if (tema.id !== temaDeNivel(antes).id) abrirHoja(`¡Nivel ${ahora}!`, `<div style="text-align:center">${logo(TEMAS.indexOf(tema), 110)}</div><p>Desbloqueaste el tema <strong>${esc(tema.nombre)}</strong>. Cada día es una oportunidad para evolucionar.</p>`);
+    const premios = nuevasEntre(antes, ahora).map((f) => f.nombre);
+    if (tema.id !== temaDeNivel(antes).id) premios.push(`Tema ${tema.nombre}`);
+    if (premios.length) abrirHoja(`¡Nivel ${ahora}!`, `<div style="text-align:center">${logo(TEMAS.indexOf(tema), 110)}</div><p>Desbloqueaste:</p><ul class="tecnica">${premios.map((x) => `<li><strong>${esc(x)}</strong></li>`).join('')}</ul><button class="boton principal" data-accion="cerrar-hoja">Seguir</button>`);
     toast(`¡Subiste al nivel ${ahora}!`);
   } else if (ganado || mensaje) toast([mensaje, ganado ? `+${ganado} XP` : ''].filter(Boolean).join(' · '));
 }

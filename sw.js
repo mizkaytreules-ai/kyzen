@@ -1,8 +1,9 @@
 // Guarda la app completa para usarla sin internet. Subir VERSION con cada cambio.
-const VERSION = 'kyzen-1.0.2';
+const VERSION = 'kyzen-2.0.0';
 const ARCHIVOS = [
   './', 'index.html', 'manifest.webmanifest', 'css/estilos.css',
-  'js/app.js', 'js/almacen.js', 'js/ui.js', 'js/nucleo.js',
+  'js/app.js', 'js/almacen.js', 'js/ui.js', 'js/nucleo.js', 'js/cuentas.js', 'js/avisos.js',
+  'js/vistas/acceso.js', 'js/vistas/bienvenida.js', 'js/logica/plan.js', 'js/logica/recordatorios.js', 'js/logica/desbloqueos.js',
   'js/vistas/inicio.js', 'js/vistas/progreso.js', 'js/vistas/fitness.js', 'js/vistas/nutricion.js', 'js/vistas/habitos.js', 'js/vistas/perfil.js',
   'js/logica/fechas.js', 'js/logica/niveles.js', 'js/logica/racha.js', 'js/logica/nutricion.js', 'js/logica/entrenos.js', 'js/logica/mizaAI.js',
   'js/datos/ejercicios.js', 'js/datos/recetas.js', 'js/datos/alimentos.js',
@@ -20,4 +21,8 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
   e.respondWith(caches.open(VERSION).then((c) => c.match(e.request, { ignoreSearch: true })).then((r) => r ?? fetch(e.request)));
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window' }).then((c) => (c[0] ? c[0].focus() : self.clients.openWindow('./'))));
 });
