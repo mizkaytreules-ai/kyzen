@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 
 const RAIZ = fileURLToPath(new URL('..', import.meta.url));
 const PUERTO = 20000 + Math.floor(Math.random() * 20000);
-const URL_APP = `http://localhost:${PUERTO}/`;
+const URL_APP = process.env.KYZEN_URL ?? `http://localhost:${PUERTO}/`; // KYZEN_URL prueba la versión publicada
 const CAPTURAS = process.argv[2];
 if (CAPTURAS) mkdirSync(CAPTURAS, { recursive: true });
 const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].find((r) => r && existsSync(r));

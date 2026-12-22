@@ -17,7 +17,7 @@ Claude planifica, revisa y prueba en navegador real. Codex (`/codex:rescue`) esc
 
 ## Comandos
 - Abrir: doble clic en `abrir_kyzen.bat` (sirve en `http://localhost:4173`).
-- Pruebas: `node --test pruebas/*.test.mjs` y `node pruebas/navegador.mjs` (Chrome real, ~50 s). `SOLO=texto` filtra escenarios, `MEDIR=1` mide el arranque y un argumento indica la carpeta de capturas.
+- Pruebas: `node --test pruebas/*.test.mjs` y `node pruebas/navegador.mjs` (Chrome real, ~50 s). `SOLO=texto` filtra escenarios, `MEDIR=1` mide el arranque, `KYZEN_URL=https://…/` prueba la versión publicada y un argumento indica la carpeta de capturas.
 - Al cambiar cualquier archivo servido, subir `VERSION` en `sw.js`.
 
 ## Estructura
@@ -57,3 +57,6 @@ Cualquier campo de un día puede faltar: la lógica debe tolerarlo.
 - `js/logica/entrenos.js`: `ejerciciosDe(entorno)` (casa = mancuernas + corporal; gym = todos), `reemplazos(id)` → exactamente 3 ejercicios del mismo patrón o grupo, variando equipo, `generarRutina({entorno,minutos,enfoque,semilla})` → `[{ejercicioId,series,reps,descanso}]` (enfoque: 'completo'|'superior'|'inferior'; minutos 20|40|60; descanso 60|90|120|180; que quepa en el tiempo), `ultimoRegistro(entrenos,ejercicioId)` → `{fecha,series}`|null, `sugerencia(entrenos,ejercicioId)` → texto|null de sobrecarga progresiva según RPE, `calcularPRs(entrenos)` → `[{ejercicioId,peso,reps,e1rm,fecha}]` (Epley; peso corporal ordena por reps y e1rm = 0).
 - `js/datos/recetas.js`: `RECETAS` (≥ 32): `{ id, nombre, momento:'desayuno'|'comida'|'cena'|'snack', kcal, proteina, costo /* MXN aprox. por porción */, minutos, ingredientes:[], pasos:[] }`.
 - `js/logica/mizaAI.js`: `recomendaciones(estado, hoy)` → 2 a 5 `{icono,titulo,texto,destino:'inicio'|'progreso'|'fitness'|'habitos'|'perfil'}` por prioridad, basadas en datos reales; con estado vacío invita a empezar.
+
+## Publicación
+- https://mizkaytreules-ai.github.io/kyzen/ (GitHub Pages, rama `main`, repositorio público). Cada `git push` publica: subir antes `VERSION` en `sw.js`.
