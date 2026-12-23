@@ -3,6 +3,7 @@ import { estado, guardar, darXP, quitarXP, dia, sesion } from './almacen.js';
 import { nivelDesdeXP, temaDeNivel, xpTotal, xpAcumulado, TEMAS } from './logica/niveles.js';
 import { habitoDelDia, BONO_GUERRA } from './logica/energia.js';
 import { FUNCIONES, desbloqueada, temaDisponible, nuevasEntre } from './logica/desbloqueos.js';
+import { pintarBarras } from './nativo.js';
 import { $, $$, icono, logo, toast, abrirHoja, prepararAudio, alertaSonora, esc } from './ui.js';
 
 export const vistas = {};   // ruta → { titulo, render }
@@ -44,7 +45,9 @@ export const cabecera = (titulo, detalle = '') => `<header class="todo fila"><di
 export function aplicarTema() {
   const raiz = document.documentElement;
   raiz.dataset.tema = temaActivo();
-  $('meta[name="theme-color"]').content = getComputedStyle(raiz).getPropertyValue('--fondo').trim();
+  const fondo = getComputedStyle(raiz).getPropertyValue('--fondo').trim();
+  $('meta[name="theme-color"]').content = fondo;
+  pintarBarras(fondo);
 }
 
 const ancha = matchMedia('(min-width: 760px)');

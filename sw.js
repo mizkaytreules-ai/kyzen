@@ -1,5 +1,5 @@
 // Guarda la app completa para usarla sin internet. Subir VERSION con cada cambio.
-const VERSION = 'kyzen-3.1.0';
+const VERSION = 'kyzen-3.2.0';
 const ARCHIVOS = [
   './', 'index.html', 'manifest.webmanifest', 'css/estilos.css',
   'js/app.js', 'js/almacen.js', 'js/ui.js', 'js/nucleo.js', 'js/cuentas.js', 'js/avisos.js',
@@ -8,7 +8,7 @@ const ARCHIVOS = [
   'js/vistas/inicio.js', 'js/vistas/progreso.js', 'js/vistas/fitness.js', 'js/vistas/nutricion.js', 'js/vistas/habitos.js', 'js/vistas/perfil.js',
   'js/logica/fechas.js', 'js/logica/niveles.js', 'js/logica/racha.js', 'js/logica/nutricion.js', 'js/logica/entrenos.js', 'js/logica/mizaAI.js',
   'js/datos/ejercicios.js', 'js/datos/recetas.js', 'js/datos/alimentos.js',
-  'js/fotos.js', 'js/permisos.js', 'js/ambiente.js', 'js/vistas/apuntes.js', 'js/vistas/enfoque.js', 'js/vistas/reto.js', 'js/vistas/metas.js', 'js/vistas/rapidas.js', 'js/logica/apuntes.js', 'js/logica/metas.js', 'js/logica/retos.js', 'js/datos/retos.js', 'js/datos/rapidas.js',
+  'js/nativo.js', 'js/logica/programar.js', 'js/fotos.js', 'js/permisos.js', 'js/ambiente.js', 'js/vistas/apuntes.js', 'js/vistas/enfoque.js', 'js/vistas/reto.js', 'js/vistas/metas.js', 'js/vistas/rapidas.js', 'js/logica/apuntes.js', 'js/logica/metas.js', 'js/logica/retos.js', 'js/datos/retos.js', 'js/datos/rapidas.js',
   'iconos/icono.svg', 'iconos/icono-180.png', 'iconos/icono-192.png', 'iconos/icono-512.png',
 ];
 

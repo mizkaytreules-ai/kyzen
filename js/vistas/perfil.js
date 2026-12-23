@@ -7,6 +7,7 @@ import { actividadPorDias } from '../logica/plan.js';
 import { vistas, acciones, envios, cambios, cabecera, nivelActual, pintar, cambiar, abierta, candado, temaAbierto, temaActivo } from '../nucleo.js';
 import { $, esc, logo, opciones, toast, abrirHoja, cerrarHoja, VERSION_APP } from '../ui.js';
 import { tarjetaPermisos } from '../permisos.js';
+import { esNativa, entregarArchivo } from '../nativo.js';
 import { pedirFoto, guardarFoto, borrarFoto } from '../fotos.js';
 import { OBJETIVOS, conOpcionOtro } from './nutricion.js';
 
@@ -63,7 +64,8 @@ vistas.perfil = {
     <section class="tarjeta"><h2>Ajustes</h2>
       <button class="check" data-accion="sonido" aria-pressed="${a.sonido}">Sonido en cronómetro y recordatorios</button>
       <button class="boton" data-accion="recordatorios">Configurar recordatorios</button>
-      <h3>Instalar</h3>${instalada ? '<p>KYZEN ya está instalada.</p>' : instalar ? '<button class="boton" data-accion="instalar">Instalar KYZEN</button>' : '<p>Android: menú ⋮ de Chrome, "Instalar app". iPad: Compartir en Safari, "Agregar a inicio".</p>'}
+      ${esNativa ? `<h3>KYZEN para Android</h3><a class="boton enlazado" href="https://mizkaytreules-ai.github.io/kyzen/descargar.html" target="_blank" rel="noopener">Buscar actualización</a><small>Instala la versión nueva encima de esta: conservas tus datos. ¿Venías de la web? Exporta allá tu respaldo e impórtalo aquí.</small>` : `<h3>Instalar</h3><a class="boton enlazado" href="descargar.html">Descargar la app para Android</a>`}
+      ${esNativa ? '' : instalada ? '<p>KYZEN ya está instalada.</p>' : instalar ? '<button class="boton" data-accion="instalar">Instalar KYZEN</button>' : '<p>iPhone o iPad: Compartir en Safari, "Agregar a inicio". En Android también puedes usar el menú ⋮ de Chrome, "Instalar app".</p>'}
       <small id="version">KYZEN v${VERSION_APP}</small>
       ${abierta('gemini') ? `<details id="gemini"><summary>Conectar Google Gemini (opcional)</summary><form data-enviar="gemini"><label>API Key<input id="g-key" name="key" type="password" autocomplete="off" maxlength="200" value="${esc(a.geminiKey)}"></label><label>Modelo<input id="g-modelo" name="modelo" required pattern="[A-Za-z0-9_.\\-]{3,60}" value="${esc(a.geminiModelo)}"></label><button class="boton">Guardar</button></form><small>La clave se guarda solo en este dispositivo y no se incluye en el respaldo. Déjala vacía para desconectar.</small></details>` : candado('gemini')}
     </section>`;
@@ -88,12 +90,11 @@ envios.perfil = (d) => cambiar(() => {
 }, { mensaje: 'Datos guardados', limpio: true });
 envios.gemini = (d) => cambiar(() => { estado.ajustes.geminiKey = d.key.trim(); estado.ajustes.geminiModelo = d.modelo.trim(); }, { mensaje: d.key.trim() ? 'Gemini conectado' : 'Gemini desconectado', limpio: true });
 
-acciones.exportar = () => {
-  const url = URL.createObjectURL(new Blob([exportar()], { type: 'application/json' }));
-  const a = Object.assign(document.createElement('a'), { href: url, download: `kyzen-respaldo-${claveFecha()}.json` });
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 10000);
-  toast('Respaldo exportado');
+acciones.exportar = async () => {
+  try {
+    const lugar = await entregarArchivo(`kyzen-respaldo-${claveFecha()}.json`, new Blob([exportar()], { type: 'application/json' }));
+    toast(lugar ? `Respaldo guardado en ${lugar}` : 'Respaldo exportado');
+  } catch { toast('No se pudo exportar. Libera espacio e inténtalo otra vez.', 'error'); }
 };
 acciones['elegir-archivo'] = () => $('#archivo').click();
 let pendiente = null;

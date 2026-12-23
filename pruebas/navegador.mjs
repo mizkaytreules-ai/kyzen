@@ -325,8 +325,8 @@ const escenarios = {
   async 'permisos, notificaciones, cámara y fotos'(p) {
     await cdp('Browser.grantPermissions', { permissions: ['notifications'], browserContextId: p.browserContextId });
     await p.entrar('#perfil');
-    assert.match(await p.texto('#version'), /v3\.1\.0/);
-    assert.match(readFileSync(join(RAIZ, 'sw.js'), 'utf8'), /'kyzen-3\.1\.0'/);
+    assert.match(await p.texto('#version'), /v3\.2\.0/);
+    assert.match(readFileSync(join(RAIZ, 'sw.js'), 'utf8'), /'kyzen-3\.2\.0'/);
     await p.trabajador();
     // Con el permiso concedido, el interruptor apaga y enciende de verdad.
     const encendido = (a) => p.js(`document.querySelector('[data-accion="${a}"]').getAttribute('aria-checked')`);

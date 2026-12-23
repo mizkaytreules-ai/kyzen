@@ -4,6 +4,9 @@ import { estado, dia, sesion } from './almacen.js';
 import { recordatoriosPendientes, TIPOS } from './logica/recordatorios.js';
 import { propiosPendientes, capsulasListas } from './logica/apuntes.js';
 import { notificar, avisosActivos } from './permisos.js';
+import { esNativa, sincronizarNativo } from './nativo.js';
+import { programarAvisos } from './logica/programar.js';
+import { enfoqueActivo } from './vistas/enfoque.js';
 import { claveFecha } from './logica/fechas.js';
 import { acciones, envios, cambiar, pintar } from './nucleo.js';
 import { esc, toast, abrirHoja, cerrarHoja, prepararAudio, alertaSonora } from './ui.js';
@@ -46,7 +49,7 @@ acciones.recordatorios = () => {
     <button class="boton principal">Guardar recordatorios</button></form>
     ${avisosActivos() ? '<p>Notificaciones del sistema activas.</p>' : '<button class="boton" data-accion="permiso-avisos">Activar notificaciones del sistema</button>'}
     <button class="boton" data-accion="ir" data-valor="apuntes">Crear un recordatorio propio</button>
-    <small>Los avisos llegan mientras KYZEN está abierta o en segundo plano. Si la cierras, verás lo pendiente al volver.</small>`);
+    <small>${esNativa ? 'Los avisos suenan aunque KYZEN esté cerrada.' : 'Los avisos llegan mientras KYZEN está abierta o en segundo plano. Si la cierras, verás lo pendiente al volver.'}</small>`);
 };
 envios.recordatorios = (d) => {
   cerrarHoja();
@@ -78,10 +81,25 @@ function revisar() {
   try { sessionStorage.setItem(CLAVE, JSON.stringify([...anunciados])); } catch { /* no es crítico */ }
   toast(nuevos.length === 1 ? `${nuevos[0].icono} ${nuevos[0].titulo}` : `🔔 Tienes ${nuevos.length} recordatorios`);
   if (estado.ajustes.sonido) alertaSonora();
+  if (esNativa) return; // Android ya los mostró: están programados
   // Los propios siempre salen como notificación; los automáticos solo si KYZEN no está a la vista.
   for (const r of nuevos) if (document.hidden || r.clave.startsWith('p:')) notificar({ ...r, ruta: { nutricion: 'fitness', entrenar: 'fitness' }[r.destino] ?? r.destino });
 }
+// En Android cada aviso se programa en el sistema con anticipación; se actualiza al usar la app.
+let espera;
+function programar() {
+  clearTimeout(espera);
+  if (!esNativa) return;
+  sincronizarNativo(sesion() ? programarAvisos(estado, new Date(), { enfoque: enfoqueActivo() }) : []);
+}
+const programarPronto = () => { clearTimeout(espera); espera = setTimeout(programar, 700); };
+
 export function vigilarRecordatorios() {
+  if (esNativa) {
+    programar();
+    for (const e of ['click', 'submit', 'change']) document.addEventListener(e, programarPronto);
+    document.addEventListener('visibilitychange', programar);
+  }
   // Se alinea con el cambio de minuto para avisar a la hora exacta.
   const ciclo = () => { revisar(); setTimeout(ciclo, Math.min(20000, 60050 - (Date.now() % 60000))); };
   ciclo();

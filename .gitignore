@@ -1,3 +1,8 @@
 node_modules/
 *.log
 kyzen-respaldo-*.json
+movil/www/
+*.apk
+*.p12
+*.jks
+*.keystore

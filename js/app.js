@@ -4,6 +4,7 @@ import { claveFecha } from './logica/fechas.js';
 import { acciones, envios, cambios, pintar, ir } from './nucleo.js';
 import { $, cerrarHoja, toast, prepararAudio } from './ui.js';
 import { vigilarRecordatorios } from './avisos.js';
+import { esNativa, prepararNativo } from './nativo.js';
 import './vistas/acceso.js';
 import './vistas/bienvenida.js';
 import './vistas/inicio.js';
@@ -45,16 +46,17 @@ const revisarDia = () => { if (!document.hidden && claveFecha() !== hoy) { hoy =
 document.addEventListener('visibilitychange', revisarDia);
 setInterval(revisarDia, 30000);
 
-await cargar();
+await Promise.all([cargar(), prepararNativo((ruta) => { cerrarHoja(); ir(ruta); })]);
 pintar();
 $('#vista').dataset.listo = '1';
+reanudarEnfoque(); // antes de programar avisos: su final también suena
 vigilarRecordatorios();
-reanudarEnfoque();
 // El navegador solo deja sonar alertas después de un toque.
 document.addEventListener('click', prepararAudio, { once: true });
 navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.ruta) ir(e.data.ruta); });
 
-if ('serviceWorker' in navigator && isSecureContext) {
+// La app de Android ya trae todos los archivos: no necesita service worker.
+if (!esNativa && 'serviceWorker' in navigator && isSecureContext) {
   // Al publicarse una versión nueva se aplica cuando la app queda en segundo plano, sin interrumpir.
   if (navigator.serviceWorker.controller) {
     navigator.serviceWorker.addEventListener('controllerchange', () => {

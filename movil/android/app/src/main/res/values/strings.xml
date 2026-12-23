@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">KYZEN</string>
+    <string name="title_activity_main">KYZEN</string>
+    <string name="package_name">app.kyzen.movil</string>
+    <string name="custom_url_scheme">app.kyzen.movil</string>
+</resources>

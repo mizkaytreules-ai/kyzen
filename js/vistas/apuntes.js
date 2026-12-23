@@ -5,6 +5,7 @@ import { ETIQUETAS, REPETIR, buscarApuntes, capsulasListas, diasPara, proximaVez
 import { vistas, acciones, envios, cambios, cabecera, cambiar, pintar } from '../nucleo.js';
 import { $, esc, segmentos, opciones, abrirHoja, cerrarHoja, fechaCorta, toast, prepararAudio } from '../ui.js';
 import { avisosActivos } from '../permisos.js';
+import { esNativa, entregarArchivo } from '../nativo.js';
 
 let pestana = 'apuntes';
 let consulta = '';
@@ -56,7 +57,7 @@ function verRecordatorios() {
       <div class="campos"><label>Fecha<input id="r-fecha" name="fecha" type="date" required min="${claveFecha()}" value="${claveFecha()}"></label><label>Hora<input id="r-hora" name="hora" type="time" required></label><label>Repetir<select id="r-repetir" name="repetir">${opciones(REPETIR, 'no')}</select></label><label>Etiqueta<select id="r-etiqueta" name="etiqueta">${opciones(PARES, 'personal')}</select></label></div><button class="boton principal">Crear recordatorio</button></form>
     ${avisosActivos() ? '' : '<p class="aviso">Las notificaciones están apagadas: verás y oirás el aviso solo con KYZEN en pantalla.</p><button class="boton" data-accion="permiso-avisos">Activar notificaciones</button>'}</section>
   <section class="tarjeta"><h2>Mis recordatorios</h2><ul class="lista">${l.map((r) => { const p = proximaVez(r, ahora); return `<li><div class="fila"><button class="check crece" data-accion="alternar-propio" data-valor="${esc(r.id)}" aria-pressed="${r.activo}"><span>${esc(r.titulo)}<br><small>${esc(nombreEtiqueta(r.etiqueta))} · ${esc(r.hora)} · ${esc(REPETIR.find(([x]) => x === r.repetir)[1])}${p ? ` · próximo: ${esc(fechaCorta(p.fecha, { weekday: 'short', day: 'numeric', month: 'short' }))}` : ''}</small></span></button><button class="redondo" data-accion="al-calendario" data-valor="${esc(r.id)}" aria-label="Agregar ${esc(r.titulo)} al calendario" ${p ? '' : 'disabled'}>📅</button><button class="redondo" data-accion="borrar-propio" data-valor="${esc(r.id)}" aria-label="Borrar ${esc(r.titulo)}">✕</button></div></li>`; }).join('') || '<li><p>Aún no tienes recordatorios propios.</p></li>'}</ul>
-    <small>KYZEN avisa abierta o en segundo plano. Para que suene aunque esté cerrada, toca 📅 y agrégalo al calendario de tu teléfono.</small></section>`;
+    <small>${esNativa ? 'Suenan a su hora aunque KYZEN esté cerrada. Con 📅 también puedes llevarlos a tu calendario.' : 'KYZEN avisa abierta o en segundo plano. Para que suene aunque esté cerrada, toca 📅 y agrégalo al calendario de tu teléfono.'}</small></section>`;
 }
 envios.propio = (d) => {
   if (!d.titulo.trim()) return;
@@ -76,10 +77,8 @@ acciones['alternar-propio'] = (el) => {
 };
 acciones['borrar-propio'] = (el) => confirmar('¿Borrar este recordatorio?', estado.propios.find((x) => x.id === el.dataset.valor).titulo, 'confirmar-propio', el.dataset.valor);
 acciones['confirmar-propio'] = (el) => { cerrarHoja(); cambiar(() => { estado.propios = estado.propios.filter((x) => x.id !== el.dataset.valor); }, { mensaje: 'Recordatorio borrado' }); };
-acciones['al-calendario'] = (el) => {
-  const url = URL.createObjectURL(new Blob([aICS(estado.propios.filter((x) => x.id === el.dataset.valor), new Date())], { type: 'text/calendar' }));
-  Object.assign(document.createElement('a'), { href: url, download: 'kyzen-recordatorio.ics' }).click();
-  setTimeout(() => URL.revokeObjectURL(url), 10000);
+acciones['al-calendario'] = async (el) => {
+  await entregarArchivo('kyzen-recordatorio.ics', new Blob([aICS(estado.propios.filter((x) => x.id === el.dataset.valor), new Date())], { type: 'text/calendar' }));
   toast('Abre el archivo para agregarlo a tu calendario');
 };
 

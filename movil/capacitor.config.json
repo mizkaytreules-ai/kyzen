@@ -1,0 +1,9 @@
+{
+  "appId": "app.kyzen.movil",
+  "appName": "KYZEN",
+  "webDir": "www",
+  "backgroundColor": "#f7f6fb",
+  "plugins": {
+    "LocalNotifications": { "smallIcon": "ic_stat_kyzen", "iconColor": "#6d3fe0" }
+  }
+}

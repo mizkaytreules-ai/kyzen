@@ -202,3 +202,5 @@ label.boton:focus-within { outline: 3px solid var(--acento); outline-offset: 2px
 .segmentos:has(> :nth-child(5)) { flex-wrap: wrap; } .segmentos:has(> :nth-child(5)) button { flex: 1 0 30%; }
 input[type='date'], input[type='time'] { min-width: 0; padding-inline: 8px; }
 .campos:has([type='date']) { grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); }
+.enlazado { display: grid; place-content: center; text-align: center; text-decoration: none; }
+#toast[hidden] { display: none; }

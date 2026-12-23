@@ -4,6 +4,7 @@ import { claveFecha, sumarDias } from '../logica/fechas.js';
 import { estadoMeta } from '../logica/metas.js';
 import { acciones, envios, cambiar, pintar } from '../nucleo.js';
 import { esc, barra, fechaCorta, abrirHoja, cerrarHoja, toast } from '../ui.js';
+import { entregarArchivo } from '../nativo.js';
 import { pedirFoto, guardarFoto, leerFoto, fotosDe, borrarFoto } from '../fotos.js';
 
 const MAXIMO = 3;
@@ -56,9 +57,8 @@ acciones['ver-foto'] = async (el) => {
 };
 acciones['descargar-foto'] = async (el) => {
   const f = await leerFoto(el.dataset.valor);
-  const url = URL.createObjectURL(f.blob);
-  Object.assign(document.createElement('a'), { href: url, download: `kyzen-${f.tipo}-${f.fecha}.jpg` }).click();
-  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  const lugar = await entregarArchivo(`kyzen-${f.tipo}-${f.fecha}-${f.id.slice(-4)}.jpg`, f.blob);
+  toast(lugar ? `Foto guardada en ${lugar}` : 'Foto descargada');
 };
 acciones['borrar-foto'] = (el) => abrirHoja('¿Borrar esta foto?', `<p>No se puede recuperar. Descárgala antes si quieres conservarla.</p><button class="boton peligro" data-accion="confirmar-foto" data-valor="${esc(el.dataset.valor)}">Borrar para siempre</button>`);
 acciones['confirmar-foto'] = async (el) => { cerrarHoja(); await borrarFoto(el.dataset.valor); await recargar(); toast('Foto borrada'); };

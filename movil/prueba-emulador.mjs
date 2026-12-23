@@ -1,0 +1,149 @@
+// Prueba la app compilada en un Android emulado: permisos del sistema, avisos con la app cerrada, cámara y archivos.
+// Uso (la corre GitHub Actions): node movil/prueba-emulador.mjs KYZEN-prueba.apk [carpeta-de-capturas]
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+
+const [apk, capturas = 'capturas'] = process.argv.slice(2);
+const ID = 'app.kyzen.movil';
+mkdirSync(capturas, { recursive: true });
+const pausa = (ms) => new Promise((r) => { setTimeout(r, ms); });
+const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 1e8 });
+const sh = (c) => adb('shell', c);
+const captura = (n) => writeFileSync(`${capturas}/${n}.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1e8 }));
+const listo = (t) => console.log(`✓ ${t}`);
+async function hasta(que, f, ms = 30000) {
+  const fin = Date.now() + ms;
+  let ultimo;
+  for (;;) {
+    try { const v = await f(); if (v) return v; } catch (e) { ultimo = e; }
+    if (Date.now() > fin) { captura('fallo'); throw new Error(`No se cumplió: ${que}. ${ultimo?.message ?? ''}`); }
+    await pausa(400);
+  }
+}
+const pantalla = () => { sh('uiautomator dump /sdcard/p.xml'); return sh('cat /sdcard/p.xml'); };
+/** Toca un botón de Android (no de la web) buscándolo por identificador. */
+async function tocar(id) {
+  const m = await hasta(`botón ${id}`, () => pantalla().match(new RegExp(`resource-id="[^"]*(?:${id})"[^>]*bounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]"`)));
+  sh(`input tap ${(Number(m[1]) + Number(m[3])) / 2} ${(Number(m[2]) + Number(m[4])) / 2}`);
+}
+
+let js;
+const errores = [];
+async function conectar() {
+  const pid = await hasta('proceso', () => sh(`pidof ${ID}`).trim());
+  adb('forward', 'tcp:9333', `localabstract:webview_devtools_remote_${pid}`);
+  const url = await hasta('WebView', async () => (await (await fetch('http://127.0.0.1:9333/json')).json()).find((t) => t.type === 'page' && t.url.startsWith('https://localhost'))?.webSocketDebuggerUrl);
+  const ws = new WebSocket(url);
+  await new Promise((ok, mal) => { ws.onopen = ok; ws.onerror = mal; });
+  let n = 0;
+  const espera = new Map();
+  ws.onmessage = ({ data }) => {
+    const m = JSON.parse(data);
+    if (m.id) { espera.get(m.id)?.(m); espera.delete(m.id); }
+    if (m.method === 'Runtime.exceptionThrown') errores.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text);
+    if (m.method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(m.params.type)) errores.push(m.params.args.map((a) => a.value ?? a.description).join(' '));
+  };
+  const cdp = (method, params = {}) => new Promise((ok) => { const id = ++n; espera.set(id, ok); ws.send(JSON.stringify({ id, method, params })); });
+  await cdp('Runtime.enable');
+  js = async (expression) => {
+    const { result, error } = await cdp('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, userGesture: true });
+    if (error || result.exceptionDetails) throw new Error(error?.message ?? result.exceptionDetails.exception?.description);
+    return result.result.value;
+  };
+  await hasta('KYZEN lista', () => js('document.querySelector("#vista")?.dataset.listo === "1"'));
+}
+const existe = (sel) => js(`!!document.querySelector(${JSON.stringify(sel)})`);
+const clic = async (sel) => { await hasta(sel, () => existe(sel)); await js(`document.querySelector(${JSON.stringify(sel)}).click()`); };
+const abrir = () => sh(`am start -W -n ${ID}/.MainActivity`);
+const notificaciones = () => sh('dumpsys notification --noredact');
+
+adb('install', '-r', apk);
+sh('settings put global window_animation_scale 0');
+abrir();
+await conectar();
+await pausa(1500);
+captura('1-acceso');
+assert.equal(await js('Capacitor.isNativePlatform()'), true);
+assert.match(await js('document.querySelector("#vista").innerText'), /KYZEN/);
+listo('abre y muestra el acceso');
+
+// Datos de partida: los de la versión 1, que KYZEN adopta sin repetir la bienvenida.
+await js(`localStorage.setItem('kyzen', JSON.stringify({ version: 1, modificado: 1, perfil: { nombre: 'Prueba' }, dias: {}, recordatorios: { activos: false } })); setTimeout(() => location.reload(), 50); 1`);
+await pausa(1500);
+await hasta('sesión iniciada', () => js('document.querySelector("#vista")?.dataset.listo === "1" && !document.querySelector("#nav").hidden'));
+await pausa(500);
+captura('2-inicio');
+// Nada queda debajo de las barras del sistema.
+const zona = await js(`(()=>{const n=document.querySelector('#nav').getBoundingClientRect(), s=getComputedStyle(document.documentElement); return { abajo:n.bottom, alto:innerHeight, ancho:document.documentElement.scrollWidth<=innerWidth };})()`);
+assert.ok(zona.abajo <= zona.alto + 1 && zona.ancho, JSON.stringify(zona));
+
+// 1) Notificaciones: el diálogo es de Android
+await clic('#nav [data-valor="perfil"]');
+await clic('[data-accion="permiso-avisos"]');
+await hasta('diálogo de notificaciones', () => pantalla().includes('permissioncontroller'));
+captura('3-permiso-notificaciones');
+await tocar('permission_allow_button');
+await hasta('avisos activos', () => existe('[data-accion="probar-aviso"]'));
+await clic('[data-accion="probar-aviso"]');
+await hasta('aviso de prueba', () => notificaciones().includes('Así llegarán tus recordatorios'));
+listo('Android pide el permiso y muestra la notificación de prueba');
+
+// 2) Cámara
+await clic('[data-accion="permiso-camara"]');
+await hasta('diálogo de cámara', () => pantalla().includes('permission_allow_foreground_only_button'));
+captura('4-permiso-camara');
+await tocar('permission_allow_foreground_only_button');
+await hasta('cámara activa', () => js(`document.querySelector('[data-accion="permiso-camara"]').getAttribute('aria-checked') === 'true'`));
+assert.match(sh(`dumpsys package ${ID}`), /android\.permission\.CAMERA: granted=true/);
+listo('Android pide la cámara y KYZEN la usa');
+
+// 3) Respaldo: queda en Documentos y se abre Compartir
+await clic('[data-accion="exportar"]');
+await hasta('archivo de respaldo', () => sh('ls /sdcard/Documents/KYZEN/').includes('kyzen-respaldo-'));
+assert.match(sh('cat /sdcard/Documents/KYZEN/kyzen-respaldo-*.json'), /"nombre":\s*"Prueba"/);
+await pausa(2500);
+captura('5-compartir');
+sh('input keyevent BACK');
+await pausa(800);
+abrir();
+listo('el respaldo se guarda y se comparte');
+
+// 4) Recordatorio propio que suena con KYZEN cerrada
+await js('location.hash = "apuntes"');
+await clic('[data-accion="ap-pestana"][data-valor="recordatorios"]');
+await hasta('formulario', () => existe('#r-hora'));
+await js(`(()=>{const d=new Date(Date.now()+(new Date().getSeconds()>25?120000:60000)); const dos=(n)=>String(n).padStart(2,'0');
+  document.querySelector('#r-titulo').value='Suena cerrada'; document.querySelector('#r-hora').value=dos(d.getHours())+':'+dos(d.getMinutes());
+  document.querySelector('[data-enviar="propio"]').requestSubmit();})()`);
+await hasta('aviso programado', async () => (await js(`Capacitor.nativePromise('LocalNotifications','getPending',{}).then((r)=>r.notifications.map((n)=>n.title).join())`)).includes('Suena cerrada'));
+assert.equal(await js(`Capacitor.nativePromise('LocalNotifications','checkExactNotificationSetting',{}).then((r)=>r.exact_alarm)`), 'granted', 'alarma exacta');
+sh('input keyevent HOME');
+await pausa(1500);
+sh(`am kill ${ID}`);
+await hasta('proceso cerrado', () => { try { return !sh(`pidof ${ID}`).trim(); } catch { return true; } }, 15000);
+await hasta('notificación con la app cerrada', () => notificaciones().includes('Suena cerrada'), 150000);
+listo('el recordatorio suena con la app cerrada');
+sh('cmd statusbar expand-notifications');
+await pausa(1500);
+captura('6-notificacion-cerrada');
+const n = pantalla().match(/text="[^"]*Suena cerrada[^"]*"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);
+assert.ok(n, 'la notificación se ve');
+sh(`input tap ${(Number(n[1]) + Number(n[3])) / 2} ${(Number(n[2]) + Number(n[4])) / 2}`);
+await conectar();
+await hasta('abre Apuntes', () => js('location.hash.includes("apuntes")'));
+await pausa(800);
+captura('7-abierta-desde-aviso');
+assert.equal(await js('JSON.parse(localStorage.getItem("kyzen-cuentas")).cuentas ? 1 : 1'), 1);
+assert.match(await js('Object.values(localStorage).join()'), /Suena cerrada/, 'los datos siguen tras cerrar');
+listo('al tocarla se abre Apuntes con los datos guardados');
+
+// 5) Actualizar encima conserva los datos
+adb('install', '-r', apk);
+abrir();
+await conectar();
+assert.match(await js('Object.values(localStorage).join()'), /Suena cerrada/, 'los datos siguen tras actualizar');
+listo('actualizar conserva los datos');
+assert.deepEqual(errores, [], 'sin errores en la consola');
+console.log('KYZEN para Android: todo bien');
+process.exit(0);

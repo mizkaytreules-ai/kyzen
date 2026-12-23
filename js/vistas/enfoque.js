@@ -4,6 +4,7 @@ import { acciones, cambiar, pintar, iniciarReloj, detenerReloj } from '../nucleo
 import { esc, segmentos, toast } from '../ui.js';
 import { sonarAmbiente, callarAmbiente } from '../ambiente.js';
 import { notificar } from '../permisos.js';
+import { esNativa } from '../nativo.js';
 
 const XP_SESION = 25;
 const TOPE = 4; // sesiones con XP al día: concentrarse más también necesita descanso
@@ -16,6 +17,8 @@ let activa = null; // { fin, minutos, tipo }
 const clave = () => `kyzen-enfoque:${sesion().id}`;
 const recordar = () => { try { if (activa) localStorage.setItem(clave(), JSON.stringify(activa)); else localStorage.removeItem(clave()); } catch { /* no es crítico */ } };
 const conXP = () => Object.keys(dia().xp).filter((k) => k.startsWith('enfoque:')).length;
+
+export const enfoqueActivo = () => activa;
 
 export function tarjetaEnfoque() {
   const hechos = conXP();
@@ -52,7 +55,7 @@ function terminar() {
     const n = conXP();
     return n < TOPE ? darXP(`enfoque:${n + 1}`, XP_SESION) : 0;
   }, { mensaje: 'Batalla ganada' });
-  notificar({ titulo: '⚔️ Batalla ganada', texto: `Completaste ${m} minutos de enfoque. Levántate y descansa 5.`, clave: 'enfoque', ruta: 'habitos' });
+  if (!esNativa) notificar({ titulo: '⚔️ Batalla ganada', texto: `Completaste ${m} minutos de enfoque. Levántate y descansa 5.`, clave: 'enfoque', ruta: 'habitos' });
 }
 /** Al abrir la app: continúa la sesión en curso o acredita la que terminó mientras estaba cerrada. */
 export function reanudarEnfoque() {

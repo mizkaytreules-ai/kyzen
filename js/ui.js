@@ -1,5 +1,5 @@
 // Utilidades de interfaz compartidas por todas las vistas.
-export const VERSION_APP = '3.1.0'; // igual que VERSION en sw.js
+export const VERSION_APP = '3.2.0'; // igual que VERSION en sw.js
 export const $ = (sel, raiz = document) => raiz.querySelector(sel);
 export const $$ = (sel, raiz = document) => [...raiz.querySelectorAll(sel)];
 
@@ -38,12 +38,13 @@ let ocultar;
 export function toast(mensaje, tipo = '') {
   const t = $('#toast');
   t.textContent = mensaje;
-  // Como popover queda por encima de la hoja abierta.
-  if (t.matches(':popover-open')) t.hidePopover();
+  // Como popover queda por encima de la hoja abierta. Un WebView de Android antiguo no lo tiene: ahí se muestra normal.
+  const cerrar = () => { if (!t.showPopover) t.hidden = true; else if (t.matches(':popover-open')) t.hidePopover(); };
+  cerrar();
   t.className = tipo;
-  t.showPopover();
+  if (t.showPopover) t.showPopover(); else t.hidden = false;
   clearTimeout(ocultar);
-  ocultar = setTimeout(() => { if (t.matches(':popover-open')) t.hidePopover(); t.className = ''; }, 2600);
+  ocultar = setTimeout(() => { cerrar(); t.className = ''; }, 2600);
 }
 
 /** Abre la hoja inferior con el HTML dado. */

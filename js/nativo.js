@@ -1,0 +1,80 @@
+// Único puente con la app de Android (Capacitor). En la web, `esNativa` es false y nada de esto actúa.
+const cap = globalThis.Capacitor;
+export const esNativa = cap?.isNativePlatform?.() === true;
+const llamar = (plugin, metodo, opciones = {}) => cap.nativePromise(plugin, metodo, opciones);
+const AVISOS = 'LocalNotifications';
+const CANAL = 'recordatorios';
+
+// ---------- Permiso de notificaciones ----------
+let permiso = 'default';
+const anotar = ({ display }) => { permiso = { granted: 'granted', denied: 'denied' }[display] ?? 'default'; return permiso; };
+/** Equivale a Notification.permission. */
+export const permisoNativo = () => permiso;
+export const pedirPermisoNativo = async () => anotar(await llamar(AVISOS, 'requestPermissions'));
+
+/** Se llama una vez al arrancar, antes del primer pintado. `alTocar(ruta)` corre al abrir una notificación. */
+export async function prepararNativo(alTocar) {
+  if (!esNativa) return;
+  try {
+    anotar(await llamar(AVISOS, 'checkPermissions'));
+    await llamar(AVISOS, 'createChannel', { id: CANAL, name: 'Recordatorios', description: 'Tus recordatorios, cápsulas y sesiones de enfoque', importance: 4, visibility: 1, vibration: true });
+    cap.nativeCallback(AVISOS, 'addListener', { eventName: 'localNotificationActionPerformed' }, (e) => { const ruta = e?.notification?.extra?.ruta; if (ruta) alTocar(ruta); });
+  } catch (e) { console.warn('KYZEN: avisos nativos no disponibles.', e); }
+}
+
+// ---------- Avisos programados: suenan aunque KYZEN esté cerrada ----------
+let programados = null; // id → { huella, fecha } de lo que ya tiene Android
+let enCurso = Promise.resolve();
+const aNativo = (a, exacto) => ({ id: a.id, title: a.titulo, body: a.texto, channelId: CANAL, extra: { ruta: a.ruta }, isExactNotification: exacto, ...(a.fecha ? { schedule: { at: new Date(a.fecha).toISOString(), allowWhileIdle: true } } : {}) });
+
+/** Deja en Android exactamente la lista dada, enviando solo lo que cambió. */
+export function sincronizarNativo(lista) {
+  enCurso = enCurso.then(async () => {
+    if (permiso !== 'granted') return;
+    if (!programados) {
+      const { notifications } = await llamar(AVISOS, 'getPending');
+      programados = new Map(notifications.map((n) => [n.id, { fecha: Infinity }]));
+    }
+    const nuevos = new Map(lista.map((a) => [a.id, { huella: JSON.stringify(a), fecha: a.fecha }]));
+    // Los que ya sonaron no se cancelan: eso los quitaría de la barra de notificaciones.
+    const sobran = [...programados].filter(([id, n]) => !nuevos.has(id) && n.fecha > Date.now()).map(([id]) => id);
+    if (sobran.length) await llamar(AVISOS, 'cancel', { notifications: sobran.map((id) => ({ id })) });
+    const faltan = lista.filter((a) => programados.get(a.id)?.huella !== nuevos.get(a.id).huella);
+    if (faltan.length) {
+      // Sin permiso de alarma exacta se programa aproximado, en vez de abrir los ajustes en cada cambio.
+      const exacto = (await llamar(AVISOS, 'checkExactNotificationSetting')).exact_alarm === 'granted';
+      await llamar(AVISOS, 'schedule', { notifications: faltan.map((a) => aNativo(a, exacto)) });
+    }
+    programados = nuevos;
+  }).catch((e) => { programados = null; console.warn('KYZEN: no se pudieron programar los avisos.', e); });
+  return enCurso;
+}
+export const avisarYa = (a) => llamar(AVISOS, 'schedule', { notifications: [aNativo({ id: 2, ...a }, false)] });
+
+// ---------- Archivos ----------
+const enBase64 = (blob) => new Promise((ok, mal) => { const l = new FileReader(); l.onload = () => ok(l.result.split(',')[1]); l.onerror = () => mal(l.error); l.readAsDataURL(blob); });
+/** Entrega un archivo al usuario. En Android lo guarda en Documentos/KYZEN y abre Compartir. Devuelve dónde quedó. */
+export async function entregarArchivo(nombre, blob) {
+  if (!esNativa) {
+    const url = URL.createObjectURL(blob);
+    Object.assign(document.createElement('a'), { href: url, download: nombre }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    return '';
+  }
+  const data = await enBase64(blob);
+  let lugar = '';
+  try { await llamar('Filesystem', 'writeFile', { path: `KYZEN/${nombre}`, data, directory: 'DOCUMENTS', recursive: true }); lugar = 'Documentos/KYZEN'; } catch { /* queda Compartir */ }
+  const { uri } = await llamar('Filesystem', 'writeFile', { path: nombre, data, directory: 'CACHE' });
+  // Cancelar Compartir no es un error. No se espera: la hoja del sistema puede quedar abierta.
+  llamar('Share', 'share', { title: nombre, files: [uri], dialogTitle: 'Guardar o compartir' }).catch(() => {});
+  return lugar;
+}
+
+let barras = null;
+/** Iconos de la barra de estado claros u oscuros según el fondo del tema. */
+export function pintarBarras(fondo) {
+  if (!esNativa) return;
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(fondo.slice(i, i + 2), 16));
+  const estilo = r * 0.3 + g * 0.6 + b * 0.1 < 128 ? 'DARK' : 'LIGHT';
+  if (estilo !== barras) { barras = estilo; llamar('SystemBars', 'setStyle', { style: estilo }).catch(() => {}); }
+}
