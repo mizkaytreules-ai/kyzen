@@ -421,9 +421,11 @@ const escenarios = {
     await p.clic('[data-accion="al-calendario"]');
     let ics; for (let i = 0; i < 100 && !ics; i++) { ics = readdirSync(bajadas).find((f) => f.endsWith('.ics')); await pausa(50); }
     assert.match(readFileSync(join(bajadas, ics), 'utf8'), /BEGIN:VALARM[\s\S]*END:VCALENDAR/);
+    // Se anota lo que Chrome confirma haber mostrado: getNotifications() consulta el centro de avisos de Windows y a veces no contesta.
+    await p.js('(()=>{window.mostradas=[];const P=ServiceWorkerRegistration.prototype;const o=P.showNotification;P.showNotification=function(t,x){return o.call(this,t,x).then((r)=>{mostradas.push(t);return r})}})()');
     await adelantar(125000);
     await p.js('document.dispatchEvent(new Event("visibilitychange"))');
-    await p.hasta('navigator.serviceWorker.ready.then(r=>r.getNotifications()).then(l=>l.some(n=>n.title.includes("Estudiar, ya")))', 45000); // depende del service worker, como trabajador()
+    await p.hasta('mostradas.some((t) => t.includes("Estudiar, ya"))', 45000); // depende del service worker, como trabajador()
     await p.ir('inicio');
     assert.match(await p.texto('#recordatorios'), /Estudiar, ya/);
     // Cápsula 31 días después

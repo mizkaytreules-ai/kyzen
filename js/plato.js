@@ -22,7 +22,7 @@ export const plato = (r, { grande = false } = {}) => `<span class="plato${grande
 /** Autor y licencia de la foto, siempre a la vista en la receta. */
 export function creditoFoto(id) {
   const f = FOTOS_COMIDA[id];
-  return f ? `<small class="credito">Foto de referencia: ${esc(f.autor)}, <a href="${esc(f.licenciaUrl)}" target="_blank" rel="noopener">${esc(f.licencia)}</a>, vía <a href="${esc(f.origen)}" target="_blank" rel="noopener">Wikimedia Commons</a> (recortada).</small>` : '<small class="credito">Ilustración de KYZEN.</small>';
+  return f ? `<small class="credito">Foto de referencia: ${esc(f.autor)}, <a href="${esc(f.licenciaUrl)}" target="_blank" rel="noopener">${esc(f.licencia)}</a>, vía <a href="${esc(f.origen)}" target="_blank" rel="noopener">Wikimedia Commons</a> (recortada). Tu platillo puede verse distinto.</small>` : '<small class="credito">Ilustración de KYZEN.</small>';
 }
 // Sin foto (sin conexión la primera vez, por ejemplo) queda el dibujo.
 document.addEventListener('error', (e) => { if (e.target.matches?.('img[data-plato]')) e.target.remove(); }, true);
