@@ -1,5 +1,5 @@
 // Cuentas locales. La contraseña evita que otra persona abra tu perfil desde la app, pero no cifra los datos.
-import { cuentas, sesion, estado, guardar, guardarCuentas, activar, agregarCuenta, nuevoId } from './almacen.js';
+import { cuentas, sesion, estado, guardar, guardarCuentas, activar, agregarCuenta, nuevoId, abierta } from './almacen.js';
 
 const VUELTAS = 210000;
 const aTexto = (b) => btoa(String.fromCharCode(...new Uint8Array(b)));
@@ -37,7 +37,7 @@ export async function entrar({ usuario, clave }) {
 /** Abre un perfil sin contraseña (invitado o datos de la versión 1). */
 export async function entrarSinClave(id) {
   const c = cuentas.lista.find((x) => x.id === id);
-  if (!c || c.hash) throw new Error('Ese perfil pide contraseña.');
+  if (!c || !abierta(c)) throw new Error('Ese perfil está protegido.');
   await activar(id);
 }
 
@@ -46,6 +46,9 @@ export async function entrarInvitado() {
   if (previo) await activar(previo.id);
   else await agregarCuenta({ id: nuevoId(), nombre: 'Invitado', usuario: '', invitado: true, sal: '', hash: '' });
 }
+
+/** Pista del usuario sin mostrar un correo completo en pantalla: "ana@correo.mx" → "an•••". */
+export const usuarioVisible = (u) => (u.includes('@') ? `${u.slice(0, Math.min(2, u.indexOf('@')))}•••` : u);
 
 /** Pone usuario y contraseña al perfil abierto, sin tocar sus datos. */
 export async function proteger(datos) {

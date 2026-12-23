@@ -1,7 +1,7 @@
 // Utilidades de interfaz compartidas por todas las vistas.
 import { esNativa } from './nativo.js';
 import { NOTAS, duracion } from './logica/sonidos.js';
-export const VERSION_APP = '4.0.0'; // igual que VERSION en sw.js
+export const VERSION_APP = '4.1.0'; // igual que VERSION en sw.js
 export const $ = (sel, raiz = document) => raiz.querySelector(sel);
 export const $$ = (sel, raiz = document) => [...raiz.querySelectorAll(sel)];
 

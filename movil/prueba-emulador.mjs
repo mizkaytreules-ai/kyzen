@@ -228,6 +228,36 @@ abrir();
 await conectar();
 assert.match(await js('Object.values(localStorage).join()'), /Suena cerrada/, 'los datos siguen tras actualizar');
 listo('actualizar conserva los datos');
+
+// 6) Acceso con el bloqueo del teléfono: sin bloqueo lo explica; con PIN, Android lo pide de verdad
+const salir = async () => { await js('location.hash = "perfil"'); await hasta('perfil', () => existe('[data-accion="salir"]')); await js('delete document.querySelector("#vista").dataset.listo; document.querySelector("[data-accion=salir]").click(); 1'); await hasta('acceso', () => js('document.querySelector("#vista")?.dataset.listo === "1" && !!document.querySelector("[data-accion=llave]")')); };
+const ponerPin = async () => { await hasta('Android pide el PIN', () => /EditText|lockPassword|password="true"/.test(pantalla())); await pausa(700); sh('input text 1234'); sh('input keyevent 66'); };
+await salir();
+await pausa(500);
+captura('9-acceso');
+await clic('[data-accion="llave"]');
+await hasta('aviso sin bloqueo', () => js('document.querySelector("#hoja").textContent.includes("no tiene bloqueo de pantalla")'));
+await clic('#hoja [data-accion="cerrar-hoja"]');
+sh('locksettings set-pin 1234');
+await clic('[data-accion="llave"]');
+await hasta('nombre', () => existe('#ll-nombre'));
+await js('document.querySelector("#ll-nombre").value = "Con huella"; document.querySelector("[data-enviar=llave-nueva]").requestSubmit(); 1');
+await ponerPin();
+await hasta('perfil creado', () => existe('#b-peso'));
+await js('delete document.querySelector("#vista").dataset.listo; document.querySelector("[data-accion=salir]").click(); 1');
+await hasta('acceso otra vez', () => js('document.querySelector("#vista")?.dataset.listo === "1" && !!document.querySelector("[data-accion=llave]")'));
+assert.ok(!(await js('document.querySelector("#vista").textContent')).includes('Continuar como Con huella'), 'el perfil con llave no queda abierto');
+await clic('[data-accion="llave"]');
+await hasta('Android pide el PIN', () => /EditText|lockPassword|password="true"/.test(pantalla()));
+// La primera vez, Atrás puede cerrar solo el teclado.
+await hasta('cancelado', async () => { sh('input keyevent BACK'); await pausa(900); return js('/canceló/.test(document.querySelector("#toast").textContent)'); }, 20000);
+assert.equal(await js('JSON.parse(localStorage.getItem("kyzen-cuentas")).activa'), null, 'cancelar no abre el perfil');
+abrir();
+await clic('[data-accion="llave"]');
+await ponerPin();
+await hasta('entra con el PIN', () => existe('#b-peso'));
+sh('locksettings clear --old 1234');
+listo('el bloqueo del teléfono crea, protege y abre el perfil');
 assert.deepEqual(errores, [], 'sin errores en la consola');
 console.log('KYZEN para Android: todo bien');
 process.exit(0);

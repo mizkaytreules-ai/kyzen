@@ -1,6 +1,11 @@
-import { estado, esPro, exportar, importar, normalizar, sesion, guardarCuentas } from '../almacen.js';
-import { salir, proteger } from '../cuentas.js';
-import { camposCuenta } from './acceso.js';
+import { estado, abierta, esPro, exportar, importar, normalizar, sesion, guardarCuentas } from '../almacen.js';
+import { salir, proteger, usuarioVisible } from '../cuentas.js';
+import { camposCuenta, NOMBRE_LLAVE } from './acceso.js';
+import { agregarLlave } from '../acceso-rapido.js';
+import { equipo, abiertaComoApp, alCambiarInstalacion, instalar } from '../instalar.js';
+import { pasosInstalar } from '../logica/plataforma.js';
+import { compartirKyzen, AVISO_COMPARTIR } from '../compartir.js';
+import { CONFIG, enlaceParaCompartir } from '../datos/config.js';
 import { claveFecha } from '../logica/fechas.js';
 import { TEMAS } from '../logica/niveles.js';
 import { actividadPorDias } from '../logica/plan.js';
@@ -15,9 +20,7 @@ import { SONIDOS } from '../logica/sonidos.js';
 import { OBJETIVOS, conOpcionOtro } from './nutricion.js';
 
 const ESTILO = { inicio: 'Blanco y morado', disciplina: 'Blanco y azul eléctrico', profesional: 'Negro y plata', crecimiento: 'Negro y esmeralda', imparable: 'Negro y dorado', elite: 'Cristal y diamante' };
-let instalar = null;
-addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); instalar = e; if (location.hash === '#perfil') pintar(); });
-addEventListener('appinstalled', () => { instalar = null; toast('KYZEN instalada'); });
+alCambiarInstalacion((lista) => { if (lista) toast(`${CONFIG.marca} instalada`); if (location.hash === '#perfil') pintar(); });
 
 export const COMPLEXIONES = [['delgada', 'Delgada'], ['media', 'Media'], ['robusta', 'Robusta']];
 export const ENTORNOS = [['casa', 'En casa'], ['gym', 'Gimnasio completo'], ['ambos', 'Ambos']];
@@ -25,8 +28,9 @@ export const ENTORNOS = [['casa', 'En casa'], ['gym', 'Gimnasio completo'], ['am
 function tarjetaCuenta() {
   const c = sesion();
   return `<section class="tarjeta"><h2>Tu cuenta</h2>
-    <p>${c.hash ? `Usuario: <strong>${esc(c.usuario)}</strong>` : c.invitado ? 'Estás como invitado. Crea tu cuenta para proteger este perfil; conservas todo tu avance.' : 'Este perfil no tiene contraseña. Puedes agregarle una.'}</p>
+    <p>${c.hash ? `Usuario: <strong>${esc(usuarioVisible(c.usuario))}</strong>${c.llave ? '. También entras con el bloqueo de tu dispositivo.' : ''}` : c.google ? 'Entras con Google. Tu avance se guarda solo en este dispositivo, no en tu cuenta de Google.' : c.llave ? 'Entras con el bloqueo de tu dispositivo. Agrega una contraseña por si algún día lo cambias.' : c.invitado ? 'Estás como invitado. Crea tu cuenta para proteger este perfil; conservas todo tu avance.' : 'Este perfil no tiene contraseña. Puedes agregarle una.'}</p>
     ${c.hash ? '' : `<details id="proteger"><summary>${c.invitado ? 'Crear mi cuenta' : 'Agregar usuario y contraseña'}</summary><form data-enviar="proteger">${camposCuenta()}<button class="boton principal">Guardar cuenta</button></form></details>`}
+    ${c.llave ? '' : `<button class="boton" data-accion="agregar-llave">${abierta(c) ? 'Proteger' : 'Entrar también'} con ${NOMBRE_LLAVE}</button>`}
     <button class="boton" data-accion="salir">Cerrar sesión</button>
     <small>Tus datos se quedan en este dispositivo y vuelven al entrar.</small></section>`;
 }
@@ -34,6 +38,22 @@ acciones.salir = () => salir();
 envios.proteger = async (d) => {
   try { await proteger(d); pintar({ limpio: true }); toast('Cuenta protegida'); } catch (e) { toast(e.message, 'error'); }
 };
+acciones['agregar-llave'] = async (el) => {
+  el.disabled = true;
+  try { await agregarLlave(); pintar({ limpio: true }); toast('Listo: ya puedes entrar con el bloqueo de tu dispositivo'); } catch (e) { el.disabled = false; toast(e.message, 'error'); }
+};
+function tarjetaCompartir() {
+  const enlace = enlaceParaCompartir();
+  return `<section class="tarjeta" id="compartir"><h2>Comparte ${esc(CONFIG.marca)}</h2><p>Invita a alguien a evolucionar contigo.</p>
+    <button class="boton principal" data-accion="compartir">Compartir ${esc(CONFIG.marca)}</button>${enlace ? `<small>${esc(enlace.replace('https://', ''))}</small>` : ''}</section>`;
+}
+acciones.compartir = async () => { const r = await compartirKyzen(); if (AVISO_COMPARTIR[r]) toast(AVISO_COMPARTIR[r], r === 'error' ? 'error' : ''); };
+function bloqueInstalar() {
+  if (esNativa) return '<small>¿Venías de la web? Exporta allá tu respaldo e impórtalo aquí.</small>';
+  const pc = equipo.familia === 'computadora';
+  return `<h3>Instalar</h3>${abiertaComoApp() ? '<p>Ya la estás usando como app.</p>' : equipo.familia === 'android' ? '<a class="boton enlazado" href="descargar.html">Descargar la app para Android</a>' : `<button class="boton" data-accion="instalar">${pc ? 'Instalar App en tu Computadora' : 'Instalar en este dispositivo'}</button>`}
+    <a class="enlace" href="descargar.html" style="display:inline-grid;align-items:center">Instalar en otros dispositivos</a>`;
+}
 acciones.creador = () => abrirHoja('¿Apagar el Modo Creador?', '<p>Los temas y guías volverán a abrirse por nivel o con KYZEN PRO.</p><button class="boton peligro" data-accion="apagar-creador">Apagar</button>');
 acciones['apagar-creador'] = () => { cerrarHoja(); cambiar(() => { estado.ajustes.creador = false; }, { mensaje: 'Modo Creador apagado' }); };
 
@@ -43,7 +63,6 @@ vistas.perfil = {
     const p = estado.perfil;
     const a = estado.ajustes;
     const { nivel } = nivelActual();
-    const instalada = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
     return `${cabecera(p.nombre, `Nivel ${nivel} de 100`)}
     <section class="tarjeta todo" id="tarjeta-pro">${botonPro()}<small>${esPro() ? 'Todo abierto en este dispositivo.' : 'Hábitos y análisis sin límite, mapa muscular completo y todos los temas.'}</small></section>
     <section class="tarjeta todo"><h2>Temas y emblema</h2><p>${esPro() ? 'Tienes todos los temas abiertos.' : 'Se abren al subir de nivel o con KYZEN PRO.'} Tu emblema evoluciona con tu Rango Global${misRangos().global ? ` (${esc(misRangos().global.nombre)})` : ''}; si eliges un tema, toma su acabado.</p>
@@ -66,11 +85,11 @@ vistas.perfil = {
       <button class="boton principal" data-accion="exportar">Exportar Respaldo (.json)</button>
       <button class="boton" data-accion="elegir-archivo">Importar Respaldo (.json)</button><input id="archivo" type="file" accept=".json,application/json" data-cambio="archivo" hidden>
       <small>Importar reemplaza lo que haya en este dispositivo; no mezcla los dos. Las fotos no van en el respaldo: descárgalas desde Progreso o tus comidas.</small></section>
+    ${tarjetaCompartir()}
     <section class="tarjeta"><h2>Ajustes</h2>
       <button class="boton" data-accion="recordatorios">🔔 Sonido de avisos: ${SONIDOS.find(([id]) => id === a.sonidoAviso)[2]}</button>
-      ${esNativa ? '<small>¿Venías de la web? Exporta allá tu respaldo e impórtalo aquí.</small>' : '<h3>Instalar</h3><a class="boton enlazado" href="descargar.html">Descargar la app para Android</a>'}
-      ${esNativa ? '' : instalada ? '<p>KYZEN ya está instalada.</p>' : instalar ? '<button class="boton" data-accion="instalar">Instalar KYZEN</button>' : '<p>iPhone o iPad: Compartir en Safari, "Agregar a inicio". En Android también puedes usar el menú ⋮ de Chrome, "Instalar app".</p>'}
-      <small id="version">KYZEN v${VERSION_APP}</small>
+      ${bloqueInstalar()}
+      <small id="version">${esc(CONFIG.marca)} v${VERSION_APP}</small>
     </section>`;
   },
 };
@@ -83,7 +102,11 @@ acciones.tema = (el) => {
 const cambiarFoto = async (id) => { const previa = estado.perfil.foto; cambiar(() => { estado.perfil.foto = id; }, { mensaje: id ? 'Foto guardada' : 'Foto quitada' }); if (previa) await borrarFoto(previa); };
 acciones['foto-perfil'] = () => pedirFoto('Foto de perfil', async (b) => cambiarFoto(await guardarFoto(b, 'perfil')), { frontal: true });
 acciones['quitar-foto-perfil'] = () => cambiarFoto(null);
-acciones.instalar = async () => { await instalar?.prompt(); instalar = null; pintar(); };
+acciones.instalar = async () => {
+  if (await instalar() !== 'manual') return;
+  const { titulo, pasos } = pasosInstalar(equipo);
+  abrirHoja(titulo, `<ol class="tecnica">${pasos.map((p) => `<li><strong>${esc(p.titulo)}</strong><br>${esc(p.texto)}</li>`).join('')}</ol>${equipo.familia === 'apple' ? '<p>iPhone guarda aparte los datos de la app instalada: exporta tu respaldo aquí e impórtalo allá.</p>' : ''}`);
+};
 envios.perfil = (d) => cambiar(() => {
   const n = (v) => (v === '' ? null : Number(v));
   Object.assign(estado.perfil, { nombre: d.nombre.trim() || estado.perfil.nombre, peso: n(d.peso), estatura: n(d.estatura), edad: n(d.edad), sexo: d.sexo, objetivo: d.objetivo, complexion: d.complexion, entorno: d.entorno, diasSemana: Number(d.diasSemana), actividad: actividadPorDias(Number(d.diasSemana)), metaAgua: Number(d.metaAgua) });

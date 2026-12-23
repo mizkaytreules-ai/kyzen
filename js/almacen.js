@@ -214,6 +214,16 @@ export const xpDe = (cantidad) => xpConPlan(cantidad, esPro());
 export const sesion = () => cuentas.lista.find((c) => c.id === cuentas.activa) ?? null;
 const claveEstado = (id) => `${CLAVE}:${id}`;
 
+/** Un perfil abierto no pide contraseña, llave del dispositivo ni Google. */
+export const abierta = (c) => !c.hash && !c.llave && !c.google;
+const B64U = { test: (v) => typeof v === 'string' && /^[\w-]{16,4000}$/.test(v) };
+function llaveValida(l) {
+  if (!esObjeto(l)) return null;
+  // Una llave ilegible sigue cerrando el perfil: nunca se abre por un dato dañado.
+  if (l.tipo === 'nativa') return { tipo: 'nativa' };
+  return { tipo: 'web', id: B64U.test(l.id) ? l.id : '', publica: B64U.test(l.publica) ? l.publica : '', alg: l.alg === -257 ? -257 : -7 };
+}
+
 function normalizarCuentas(c) {
   if (!esObjeto(c) || !Array.isArray(c.lista)) throw new Error('Registro de cuentas ilegible');
   return {
@@ -221,7 +231,8 @@ function normalizarCuentas(c) {
     pro: esObjeto(c.pro) && FECHA.test(c.pro.desde) ? { desde: c.pro.desde } : null,
     lista: lista(c.lista).filter((x) => ID.test(x.id)).map((x) => ({
       id: x.id, nombre: texto(x.nombre, 40), usuario: texto(x.usuario, 120), invitado: x.invitado === true,
-      sal: typeof x.sal === 'string' ? x.sal : '', hash: typeof x.hash === 'string' ? x.hash : '',
+      sal: typeof x.sal === 'string' ? x.sal : '', hash: typeof x.hash === 'string' ? x.hash : '', llave: llaveValida(x.llave),
+      google: esObjeto(x.google) && typeof x.google.sub === 'string' && x.google.sub ? { sub: texto(x.google.sub, 255) } : null,
     })),
   };
 }

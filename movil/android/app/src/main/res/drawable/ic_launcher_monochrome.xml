@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icono de un solo color de Android 13+: el sistema lo tiñe, así que la placa va hueca para que se vea la K. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateX="20.4" android:translateY="20.4" android:scaleX="1.05" android:scaleY="1.05">
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="2.4" android:strokeLineJoin="round" android:pathData="M32,5.5L55,18.5v27L32,58.5L9,45.5v-27z"/>
+        <path android:fillColor="#FFFFFF" android:pathData="M17,19.5L25,15v14.5l-2.5,3L25,36v13.5L17,45z"/>
+        <path android:fillColor="#FFFFFF" android:pathData="M27,31.5L40.5,16L38,13.2L51.5,11.8L50.8,25L47.8,21.4L35.5,31.2z"/>
+        <path android:fillColor="#FFFFFF" android:pathData="M27,34L35,33.8L40,39.5L47.5,40.5L43,50.5L37.5,47.3z"/>
+        <path android:fillColor="#FFFFFF" android:pathData="M37.5,33.2L49.5,27.5L47.3,33.2L42,35.6z"/>
+    </group>
+</vector>

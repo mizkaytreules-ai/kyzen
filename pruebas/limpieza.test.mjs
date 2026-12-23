@@ -9,6 +9,8 @@ import { VIDEOS_EJERCICIOS, VIDEOS_RECETAS } from '../js/datos/videos.js';
 import { FOTOS_COMIDA } from '../js/datos/fotos-comida.js';
 import { tieneFigura, figuraAnimada } from '../js/figuras.js';
 import { enlaceDePago } from '../js/datos/plan-pro.js';
+import { enlaceParaCompartir } from '../js/datos/config.js';
+import { mensajeParaCompartir } from '../js/compartir.js';
 import { PLANES } from '../js/logica/pro.js';
 
 const raiz = fileURLToPath(new URL('..', import.meta.url));
@@ -52,4 +54,23 @@ test('los enlaces de cobro solo aceptan https o WhatsApp', () => {
   assert.equal(enlaceDePago(semanal, { semanal: 'javascript:alert(1)' }), null);
   assert.equal(enlaceDePago(semanal, { semanal: 'https://mpago.la/x', whatsapp: '5215512345678' }), 'https://mpago.la/x');
   assert.match(enlaceDePago(semanal, { whatsapp: '+52 1 55 1234 5678' }), /^https:\/\/wa\.me\/5215512345678\?text=Hola/);
+});
+test('marca limpia: el usuario de GitHub y los correos solo aparecen en direcciones técnicas', () => {
+  for (const f of [...js, 'index.html', 'manifest.webmanifest', 'descarga/pagina.js', 'css/estilos.css']) assert.doesNotMatch(leer(f), /mizkaytreules|github|@gmail/i, f);
+  const pagina = leer('descargar.html').replace(/(href|content)="https:\/\/[^"]+"/g, '');
+  assert.doesNotMatch(pagina, /mizkaytreules|github|@gmail/i);
+});
+test('el enlace corto acepta lo que se pega y rechaza lo peligroso', () => {
+  assert.equal(enlaceParaCompartir('cutt.ly/kyzen-app'), 'https://cutt.ly/kyzen-app');
+  assert.equal(enlaceParaCompartir(' http://cutt.ly/kyzen-app '), 'https://cutt.ly/kyzen-app');
+  for (const malo of ['', null, 'javascript:alert(1)', 'https://', 'hola mundo', 'x"><b>.com']) assert.equal(enlaceParaCompartir(malo), '', String(malo));
+  assert.deepEqual(Object.keys(mensajeParaCompartir('')), ['title', 'text'], 'sin enlace no se inventa otro');
+  assert.equal(mensajeParaCompartir('https://cutt.ly/kyzen-app').url, 'https://cutt.ly/kyzen-app');
+});
+test('iconos: medidas exactas para web, Apple, Windows y cada densidad de Android', () => {
+  const lado = (f) => { const b = readFileSync(raiz + f); assert.equal(b.toString('latin1', 1, 4), 'PNG', f); return [b.readUInt32BE(16), b.readUInt32BE(20)]; };
+  for (const [f, n] of [['apple-touch-icon', 180], ['icon-192', 192], ['icon-512', 512], ['icon-maskable-512', 512]]) assert.deepEqual(lado(`iconos/${f}.png`), [n, n]);
+  const ico = readFileSync(`${raiz}iconos/favicon.ico`);
+  assert.deepEqual([ico.readUInt16LE(2), ico.readUInt16LE(4), ico[6], ico[22], ico[38]], [1, 3, 16, 32, 48]);
+  for (const [d, n] of Object.entries({ mdpi: 48, hdpi: 72, xhdpi: 96, xxhdpi: 144, xxxhdpi: 192 })) for (const t of ['', '_round']) assert.deepEqual(lado(`movil/android/app/src/main/res/mipmap-${d}/ic_launcher${t}.png`), [n, n]);
 });

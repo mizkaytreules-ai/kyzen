@@ -3,13 +3,23 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Descargar KYZEN para Android</title>
-  <meta name="description" content="KYZEN: rangos de fuerza, hábitos, comida y metas en una sola app. Gratis para empezar, sin anuncios y sin internet.">
+  <title>Instala KYZEN App en tu dispositivo</title>
+  <meta name="description" content="KYZEN App: rangos de fuerza, hábitos, comida y metas en una sola app. Gratis para empezar, sin anuncios y sin internet.">
   <meta name="theme-color" content="#6d3fe0">
-  <meta property="og:title" content="KYZEN para Android">
+  <meta property="og:site_name" content="KYZEN App">
+  <meta property="og:title" content="KYZEN App para Android, iPhone, iPad y computadora">
   <meta property="og:description" content="Cada día es una oportunidad para evolucionar. Gratis para empezar y sin anuncios.">
-  <meta property="og:image" content="https://mizkaytreules-ai.github.io/kyzen/iconos/icono-512.png">
-  <link rel="icon" href="iconos/icono.svg" type="image/svg+xml">
+  <meta property="og:image" content="https://mizkaytreules-ai.github.io/kyzen/iconos/icon-512.png">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="iconos/favicon.ico" sizes="48x48">
+  <link rel="icon" href="iconos/icono.svg" sizes="any" type="image/svg+xml">
+  <link rel="apple-touch-icon" sizes="180x180" href="iconos/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="KYZEN">
+  <script type="module" src="descarga/pagina.js"></script>
   <style>
     :root { --fondo: #f7f6fb; --panel: #fff; --panel2: #f0edf9; --borde: #e5e1f0; --texto: #1b1726; --suave: #5d566f; --acento: #6d3fe0; }
     * { box-sizing: border-box; margin: 0; }
@@ -38,7 +48,21 @@
     .boton.morado:hover { background: #5a2fca; }
     .heroe small { display: block; margin-top: 14px; color: #e6dcff; font-size: .92rem; }
     .heroe small a { color: #fff; }
+    #principal { padding-bottom: 28px; }
     .portada :focus-visible { outline-color: #fff; }
+    button.boton { border: 0; font-family: inherit; cursor: pointer; }
+    [hidden] { display: none !important; }
+    .detectado { font-weight: 700; margin: 0 0 12px !important; font-size: 1rem !important; }
+    .equipos { display: grid; gap: 16px; margin-top: 26px; }
+    .equipo { background: var(--panel); border: 1px solid var(--borde); border-radius: 22px; padding: 24px; display: grid; gap: 10px; align-content: start; grid-template-rows: auto auto 1fr auto; }
+    .equipo > svg { width: 40px; height: 40px; color: var(--acento); }
+    .equipo .boton { background: var(--panel2); color: #4a1fb3; min-height: 52px; font-size: 1rem; margin-top: 6px; text-align: center; padding: 10px 18px; }
+    .equipo .boton:hover { background: #e5defa; }
+    dialog { border: 0; border-radius: 26px; padding: 26px; width: min(460px, calc(100vw - 28px)); max-height: calc(100dvh - 28px); margin: auto; color: var(--texto); background: var(--panel); }
+    dialog::backdrop { background: #0c0620b8; }
+    dialog .pasos { margin: 20px 0; } dialog .pasos svg { width: 100%; max-width: 300px; height: auto; margin-top: 12px; }
+    dialog .boton { width: 100%; } dialog .enlace-abrir { display: block; text-align: center; padding: 14px 0 0; }
+    .compartir { background: var(--panel2); color: #4a1fb3; min-height: 52px; font-size: 1rem; }
     .telefono { width: 100%; border-radius: 30px; border: 8px solid #1b1726; background: #1b1726; display: block; height: auto; }
     .heroe .telefono { width: min(280px, 74vw); margin: 0 auto -150px; }
 
@@ -63,7 +87,7 @@
     footer p + p { margin-top: 6px; }
     @media (min-width: 760px) {
       .heroe { grid-template-columns: 1.25fr 1fr; align-items: center; padding-top: 24px; }
-      .beneficios { grid-template-columns: repeat(3, 1fr); }
+      .beneficios, .equipos { grid-template-columns: repeat(3, 1fr); }
       .capturas { grid-auto-flow: row; grid-template-columns: repeat(4, 1fr); overflow: visible; }
       .apple { grid-template-columns: 1fr 1fr; gap: 56px; }
       section { padding-block: 80px !important; }
@@ -84,13 +108,17 @@
     <path fill="url(#lg0t)" d="M17 19.5 25 15v14.5l-2.5 3L25 36v13.5L17 45z"/>
     <path fill="url(#lg0t)" d="M27 31.5 40.5 16 38 13.2 51.5 11.8 50.8 25 47.8 21.4 35.5 31.2z"/>
     <path fill="url(#lg0t)" d="M27 34 35 33.8 40 39.5 47.5 40.5 43 50.5 37.5 47.3z"/>
-    <path fill="#ffffff" d="M37.5 33.2 49.5 27.5 47.3 33.2 42 35.6z"/><path class="chispa" style="animation-delay:0s" fill="#fff" stroke="#7aa7e8" stroke-width=".5" d="M53 6L54.1 9.9 58 11 54.1 12.1 53 16 51.9 12.1 48 11 51.9 9.9z"/><path class="chispa" style="animation-delay:0.45s" fill="#fff" stroke="#7aa7e8" stroke-width=".5" d="M11 46.4L11.792 49.208 14.6 50 11.792 50.792 11 53.6 10.208 50.792 7.4 50 10.208 49.208z"/><path class="chispa" style="animation-delay:0.9s" fill="#fff" stroke="#7aa7e8" stroke-width=".5" d="M9 9.6L9.748 12.252 12.4 13 9.748 13.748 9 16.4 8.252 13.748 5.6 13 8.252 12.252z"/><path class="chispa" style="animation-delay:1.35s" fill="#fff" stroke="#7aa7e8" stroke-width=".5" d="M55 47.6L55.968 51.032 59.4 52 55.968 52.968 55 56.4 54.032 52.968 50.6 52 54.032 51.032z"/></svg>KYZEN</div>
+    <path fill="#ffffff" d="M37.5 33.2 49.5 27.5 47.3 33.2 42 35.6z"/><path class="chispa" style="animation-delay:0s" fill="#fff" stroke="#7aa7e8" stroke-width=".5" d="M53 6L54.1 9.9 58 11 54.1 12.1 53 16 51.9 12.1 48 11 51.9 9.9z"/><path class="chispa" style="animation-delay:0.45s" fill="#fff" stroke="#7aa7e8" stroke-width=".5" d="M11 46.4L11.792 49.208 14.6 50 11.792 50.792 11 53.6 10.208 50.792 7.4 50 10.208 49.208z"/><path class="chispa" style="animation-delay:0.9s" fill="#fff" stroke="#7aa7e8" stroke-width=".5" d="M9 9.6L9.748 12.252 12.4 13 9.748 13.748 9 16.4 8.252 13.748 5.6 13 8.252 12.252z"/><path class="chispa" style="animation-delay:1.35s" fill="#fff" stroke="#7aa7e8" stroke-width=".5" d="M55 47.6L55.968 51.032 59.4 52 55.968 52.968 55 56.4 54.032 52.968 50.6 52 54.032 51.032z"/></svg>KYZEN App</div>
       <div class="heroe">
         <div>
           <h1>Cada día es una oportunidad para evolucionar</h1>
           <p>Registra tu fuerza, sube de Hierro a Élite y mira cómo tu emblema cambia contigo. También tus hábitos, comidas y metas. Gratis para empezar, sin anuncios y sin necesitar internet.</p>
-          <a class="boton" id="descargar" href="https://github.com/mizkaytreules-ai/kyzen/releases/latest/download/KYZEN.apk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10.5l5 5 5-5M4 20.5h16"/></svg>Descargar KYZEN.apk</a>
-          <small>Para Android 8 o posterior. ¿Tienes iPhone o iPad? <a href="#apple">Instálala en 2 pasos</a>.</small>
+          <div id="principal">
+            <p class="detectado" id="detectado">Elige tu dispositivo</p>
+            <a class="boton" id="descargar" href="https://github.com/mizkaytreules-ai/kyzen/releases/latest/download/KYZEN.apk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10.5l5 5 5-5M4 20.5h16"/></svg>Descargar KYZEN.apk</a>
+            <button class="boton" id="instalar" type="button" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10.5l5 5 5-5M4 20.5h16"/></svg><span></span></button>
+            <small id="nota">Para Android 8 o posterior. <a href="#equipos">¿Tienes iPhone, iPad o computadora?</a></small>
+          </div>
         </div>
         <img class="telefono" src="descarga/inicio.webp" width="585" height="1266" alt="Inicio de KYZEN con nivel, racha y recordatorios de ejemplo">
       </div>
@@ -98,7 +126,16 @@
   </header>
 
   <main>
-    <section class="ancho">
+    <section class="ancho" id="equipos">
+      <h2 id="titulo-equipos">KYZEN App en todos tus dispositivos</h2>
+      <div class="equipos">
+        <article class="equipo" data-familia="android"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M11 5h2M10.5 18.8h3"/></svg><h3>Android</h3><p>Celular o tablet con Android 8 o posterior. Recordatorios aunque la app esté cerrada.</p><a class="boton" href="https://github.com/mizkaytreules-ai/kyzen/releases/latest/download/KYZEN.apk">Descargar KYZEN.apk</a></article>
+        <article class="equipo" data-familia="apple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="2.5" y="4" width="13" height="16" rx="2"/><rect x="13" y="9" width="8.5" height="13" rx="2" fill="#fff"/><path d="M16.2 19.6h2"/></svg><h3>iPhone y iPad</h3><p>Se agrega a tu inicio desde Safari en 2 pasos. No necesita App Store.</p><button class="boton" type="button" data-pasos="apple">Ver los 2 pasos</button></article>
+        <article class="equipo" data-familia="computadora"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4.5" width="16" height="11" rx="1.8"/><path d="M2 19.5h20l-1.6-4H3.6z"/></svg><h3>Windows, Mac, Linux y Chromebook</h3><p>Se instala desde el navegador y se abre en su propia ventana, como cualquier programa.</p><button class="boton" type="button" data-pasos="computadora">Ver cómo instalar</button></article>
+      </div>
+    </section>
+
+    <section class="ancho junta">
       <h2>Todo lo que haces cada día, sumando</h2>
       <div class="beneficios">
         <div><h3>Recordatorios con tu sonido</h3><p>Campana suave, pulso energético o silencio. Android te avisa aunque la app esté cerrada.</p></div>
@@ -106,7 +143,7 @@
         <div><h3>Analiza tu comida</h3><p>Escribe o elige lo que comiste y ve calorías y proteína. Incluye 64 recetas económicas y sugerencias con lo que ya tienes.</p></div>
         <div><h3>Hábitos, XP y niveles</h3><p>Cada avance suma. Los días pesados tienen su propio modo, para que no pierdas el ritmo.</p></div>
         <div><h3>Técnica que se entiende</h3><p>58 ejercicios con ilustración animada de inicio y ejecución, y un video de apoyo en YouTube.</p></div>
-        <div><h3>Tus datos son tuyos</h3><p>Se guardan en tu teléfono, no en un servidor. Puedes sacar un respaldo cuando quieras.</p></div>
+        <div><h3>Tus datos son tuyos</h3><p>Se guardan en tu dispositivo, no en un servidor. Puedes sacar un respaldo cuando quieras.</p></div>
       </div>
     </section>
 
@@ -140,27 +177,26 @@
         <div style="margin-top:36px">
           <details><summary>En mi Oppo, los avisos llegan tarde o no llegan</summary><p>El ahorro de batería puede pausar las apps. En Ajustes, Batería, busca KYZEN y permite la actividad en segundo plano y el inicio automático.</p></details>
           <details><summary>Ya usaba KYZEN en el navegador. ¿Cómo paso mis datos?</summary><p>En la versión web entra a Perfil y exporta tu respaldo. Luego, en la app, entra a Perfil e impórtalo. Las fotos no van en el respaldo: descárgalas aparte.</p></details>
-          <details><summary>¿Cómo la actualizo?</summary><p>Descarga aquí la versión más reciente e instálala encima. No desinstales la anterior: así conservas tus datos.</p></details>
+          <details><summary>¿Cómo actualizo la app de Android?</summary><p>Descarga aquí la versión más reciente e instálala encima. No desinstales la anterior: así conservas tus datos.</p></details>
         </div>
       </section>
     </div>
 
-    <section class="ancho apple" id="apple">
-      <div>
-        <h2>En iPhone o iPad, en 2 pasos</h2>
-        <p style="margin-top:12px">Apple no permite instalar archivos APK, pero puedes tener KYZEN en tu pantalla de inicio.</p>
-        <ol class="pasos">
-          <li><div><h3>Abre KYZEN en Safari</h3><p>Entra a <a href="./">la versión web de KYZEN</a> y toca el botón Compartir (el cuadro con una flecha hacia arriba).</p></div></li>
-          <li><div><h3>Elige "Agregar a inicio"</h3><p>Confirma con "Agregar" y abre KYZEN desde su icono.</p></div></li>
-        </ol>
+    <section class="ancho" id="apple">
+      <h2>Bueno saberlo</h2>
+      <div style="margin-top:20px">
+        <details><summary>¿Los avisos funcionan igual en todos?</summary><p>En Android con la app instalada, suenan aunque esté cerrada. En iPhone, iPad y computadora llegan con KYZEN abierta o en segundo plano. Para algo importante, agrega el recordatorio a tu calendario con el botón 📅 de Apuntes.</p></details>
+        <details><summary>¿Mis datos pasan solos de un dispositivo a otro?</summary><p>No. Cada dispositivo guarda los suyos. Para pasarlos, exporta tu respaldo en Perfil e impórtalo en el otro. En iPhone y iPad, la app instalada también guarda aparte de Safari: instálala antes de crear tu perfil.</p></details>
+        <details><summary>¿Cómo se actualiza en iPhone, iPad y computadora?</summary><p>Sola, al abrirla con internet.</p></details>
       </div>
-      <p>En iPhone y iPad los avisos llegan con KYZEN abierta o en segundo plano. Para algo importante, agrega el recordatorio a tu calendario con el botón 📅 de Apuntes.</p>
+      <p style="margin-top:28px"><button class="boton compartir" id="compartir" type="button">Compartir KYZEN App</button> <span id="compartido" role="status"></span></p>
     </section>
   </main>
 
   <footer class="ancho">
-    <p>¿Prefieres no instalar nada? <a href="./">Usa KYZEN en el navegador</a>.</p>
-    <p><a href="https://github.com/mizkaytreules-ai/kyzen/releases">Todas las versiones</a> · <a href="https://github.com/mizkaytreules-ai/kyzen">Código en GitHub</a></p>
+    <p>¿Prefieres no instalar nada? <a href="./">Usa KYZEN App en el navegador</a>.</p>
+    <p>KYZEN App</p>
   </footer>
+  <dialog id="pasos" aria-labelledby="pasos-titulo"></dialog>
 </body>
 </html>

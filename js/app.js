@@ -5,6 +5,7 @@ import { acciones, envios, cambios, pintar, ir } from './nucleo.js';
 import { $, cerrarHoja, toast, prepararAudio } from './ui.js';
 import { vigilarRecordatorios, programar } from './avisos.js';
 import { esNativa, prepararNativo } from './nativo.js';
+import { volverDeGoogle } from './acceso-rapido.js';
 import './vistas/acceso.js';
 import './vistas/bienvenida.js';
 import './vistas/inicio.js';
@@ -51,11 +52,13 @@ setInterval(revisarDia, 30000);
 
 const nativo = prepararNativo((ruta) => { cerrarHoja(); ir(ruta); });
 await cargar();
+const google = await volverDeGoogle();
 // Se le da un momento para no parpadear, pero nunca detiene el arranque.
 let aTiempo = false;
 await Promise.race([nativo.then(() => { aTiempo = true; }), new Promise((ok) => { setTimeout(ok, 500); })]);
 pintar();
 $('#vista').dataset.listo = '1';
+if (google) toast(google, 'error');
 reanudarEnfoque(); // antes de programar avisos: su final también suena
 vigilarRecordatorios();
 if (!aTiempo) nativo.then(() => { programar(); if (!$('#hoja').open) pintar(); });

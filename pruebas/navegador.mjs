@@ -49,7 +49,7 @@ async function abrir(nombre, { ancho = 390, alto = 844 } = {}) {
   const c = (method, params) => cdp(method, params, sessionId);
   await Promise.all([c('Page.enable'), c('Runtime.enable'), c('Log.enable'), c('Emulation.setDeviceMetricsOverride', { width: ancho, height: alto, deviceScaleFactor: 1, mobile: ancho < 700 }), c('Emulation.setFocusEmulationEnabled', { enabled: true })]);
   const p = {
-    errores, c, browserContextId,
+    errores, c, browserContextId, sesion: sessionId,
     async js(expresion) {
       const r = await c('Runtime.evaluate', { expression: expresion, awaitPromise: true, returnByValue: true, userGesture: true });
       if (r.exceptionDetails) throw new Error(`${nombre}: ${r.exceptionDetails.exception?.description ?? r.exceptionDetails.text}\n  en: ${expresion.slice(0, 200)}`);
@@ -322,8 +322,8 @@ const escenarios = {
   async 'permisos, notificaciones, cámara y fotos'(p) {
     await cdp('Browser.grantPermissions', { permissions: ['notifications'], browserContextId: p.browserContextId });
     await p.entrar('#perfil');
-    assert.match(await p.texto('#version'), /v4\.0\.0/);
-    assert.match(readFileSync(join(RAIZ, 'sw.js'), 'utf8'), /'kyzen-4\.0\.0'/);
+    assert.match(await p.texto('#version'), /^KYZEN App v\d+\.\d+\.\d+$/);
+    assert.match(readFileSync(join(RAIZ, 'sw.js'), 'utf8'), /'kyzen-\d+\.\d+\.\d+'/);
     await p.trabajador();
     // Con el permiso concedido, el interruptor apaga y enciende de verdad.
     const encendido = (a) => p.js(`document.querySelector('[data-accion="${a}"]').getAttribute('aria-checked')`);
@@ -855,7 +855,7 @@ const escenarios = {
     const { installabilityErrors } = await p.c('Page.getInstallabilityErrors');
     // El modo incógnito del contexto de prueba no cuenta como fallo de la app.
     assert.deepEqual(installabilityErrors.map((x) => x.errorId).filter((x) => x !== 'in-incognito'), []);
-    const faltan = await p.js(`(async()=>{const c=await caches.open('kyzen-4.0.0'); const g=(await c.keys()).map(r=>r.url); return performance.getEntriesByType('resource').map(r=>r.name).filter(u=>!g.includes(u)&&!u.endsWith('sw.js')&&!u.includes('/comidas/'));})()`);
+    const faltan = await p.js(`(async()=>{const c=await caches.open((await caches.keys()).find((k)=>/^kyzen-\\d/.test(k))); const g=(await c.keys()).map(r=>r.url); return performance.getEntriesByType('resource').map(r=>r.name).filter(u=>!g.includes(u)&&!u.endsWith('sw.js')&&!u.includes('/comidas/'));})()`);
     assert.deepEqual(faltan, [], 'todo lo que carga la app está en la caché');
     await p.c('Network.enable');
     await p.c('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 });
@@ -892,7 +892,7 @@ const escenarios = {
   async 'página de descarga'(p) {
     await p.c('Page.navigate', { url: `${URL_APP}descargar.html` });
     await p.hasta('document.readyState === "complete" && !!document.querySelector("#descargar")');
-    assert.ok(await p.js('[...document.querySelectorAll(".boton")].every((b) => b.href === "https://github.com/mizkaytreules-ai/kyzen/releases/latest/download/KYZEN.apk")'));
+    assert.ok(await p.js('[...document.querySelectorAll("a.boton")].every((b) => b.href === "https://github.com/mizkaytreules-ai/kyzen/releases/latest/download/KYZEN.apk")'));
     for (const [w, h] of [[320, 640], [390, 844], [820, 1180], [1366, 768]]) {
       await p.c('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: w < 700 });
       await p.sinDesborde(`descarga a ${w}px`);
@@ -902,6 +902,153 @@ const escenarios = {
     }
     const rotos = await p.js('[...document.querySelectorAll("a[href^=\\"#\\"]")].filter((a) => !document.querySelector(a.getAttribute("href"))).length');
     assert.equal(rotos, 0, 'enlaces internos válidos');
+  },
+  async 'descarga universal: detecta cada equipo y ofrece su opción'(p) {
+    const CROMO = 'AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0';
+    const EQUIPOS = [
+      ['android', `Mozilla/5.0 (Linux; Android 15; CPH2637) ${CROMO} Mobile Safari/537.36`, 'Linux armv8l', 5, /Android/, null],
+      ['ios', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1', 'iPhone', 5, /iPhone/, 'Instalar en tu iPhone'],
+      ['ipados', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Safari/605.1.15', 'MacIntel', 5, /iPad/, 'Instalar en tu iPad'],
+      ['mac', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Safari/605.1.15', 'MacIntel', 0, /Mac/, 'Instalar App en tu Computadora'],
+      ['windows', `Mozilla/5.0 (Windows NT 10.0; Win64; x64) ${CROMO} Safari/537.36`, 'Win32', 0, /Windows/, 'Instalar App en tu Computadora'],
+      ['linux', `Mozilla/5.0 (X11; Linux x86_64) ${CROMO} Safari/537.36`, 'Linux x86_64', 0, /Linux/, 'Instalar App en tu Computadora'],
+      ['chromeos', `Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) ${CROMO} Safari/537.36`, 'Linux x86_64', 0, /Chromebook/, 'Instalar App en tu Computadora'],
+    ];
+    const abrirComo = async ([so, userAgent, platform, toques]) => {
+      await p.c('Emulation.setUserAgentOverride', { userAgent, platform });
+      await p.c('Emulation.setTouchEmulationEnabled', { enabled: toques > 0, maxTouchPoints: toques || 1 });
+      await p.c('Page.navigate', { url: 'about:blank' }); await p.c('Page.navigate', { url: `${URL_APP}descargar.html` });
+      await p.hasta(`document.documentElement.dataset.so === "${so}"`);
+    };
+    for (const e of EQUIPOS) {
+      const [so, , , , nombre, boton] = e;
+      await abrirComo(e);
+      assert.match(await p.texto('#detectado'), nombre, so);
+      const visibles = await p.js('[...document.querySelectorAll("#principal .boton")].filter((b) => b.offsetParent).map((b) => b.textContent.trim())');
+      assert.deepEqual(visibles, [boton ?? 'Descargar KYZEN.apk'], so);
+      assert.equal(await p.js('[...document.querySelectorAll(".equipo")].filter((b) => b.offsetParent).length'), 2, `${so}: abajo quedan las demás plataformas`);
+      await p.captura(`descarga-${so}`);
+      if (boton?.includes('iP')) {
+        await p.clic('#instalar');
+        assert.equal(await p.js('document.querySelectorAll("#pasos[open] .pasos li svg").length'), 2, 'modal visual de 2 pasos');
+        assert.match(await p.texto('#pasos'), /Compartir[\s\S]*Agregar a inicio/);
+        await p.captura(`pasos-${so}`);
+      }
+      await p.sinDesborde(so);
+    }
+    // Safari en Mac no ofrece instalador: el botón explica cómo hacerlo.
+    await p.c('Page.addScriptToEvaluateOnNewDocument', { source: 'delete window.onbeforeinstallprompt; delete Window.prototype.onbeforeinstallprompt;' });
+    await abrirComo(EQUIPOS[3]);
+    await p.clic('#instalar'); await p.hasta('document.querySelector("#pasos").open');
+    assert.match(await p.texto('#pasos'), /Agregar al Dock/);
+    // Con beforeinstallprompt, un clic abre el instalador del navegador.
+    await abrirComo(EQUIPOS[4]);
+    await p.js('(() => { const e = new Event("beforeinstallprompt", { cancelable: true }); e.prompt = async () => { window.pidio = (window.pidio ?? 0) + 1; }; e.userChoice = Promise.resolve({ outcome: "accepted" }); dispatchEvent(e); window.frenado = e.defaultPrevented; })()');
+    await p.clic('#instalar'); await p.hasta('window.pidio === 1');
+    assert.ok(await p.js('window.frenado && !document.querySelector("#pasos").open'));
+    assert.match(await p.texto('#instalar'), /Instalar App/, 'no dice instalada antes de tiempo');
+    await p.js('dispatchEvent(new Event("appinstalled"))');
+    assert.match(await p.texto('#principal'), /Abrir KYZEN App[\s\S]*quedó instalada/);
+    await p.captura('descarga-instalada');
+  },
+  async 'iconos y requisitos de instalación'(p) {
+    for (const ruta of ['descargar.html', '']) {
+      await p.c('Page.navigate', { url: 'about:blank' }); await p.c('Page.navigate', { url: URL_APP + ruta });
+      await p.hasta('document.readyState === "complete" && !!document.querySelector("link[rel=manifest]")');
+      const { installabilityErrors } = await p.c('Page.getInstallabilityErrors');
+      assert.deepEqual(installabilityErrors.map((e) => e.errorId).filter((e) => e !== 'in-incognito'), [], `${ruta || 'index'}: Chrome la acepta como instalable`);
+      const { errors, data } = await p.c('Page.getAppManifest');
+      assert.deepEqual(errors, []); assert.equal(JSON.parse(data).name, 'KYZEN App');
+      const medidas = await p.js(`(async () => { const m = await (await fetch('manifest.webmanifest')).json(); const lista = [...m.icons.map((i) => [i.src, i.sizes]), ...[...document.querySelectorAll('link[rel~=icon],link[rel=apple-touch-icon]')].map((l) => [l.getAttribute('href'), l.sizes.value])];
+        return Promise.all(lista.map(async ([src, sizes]) => { const i = new Image(); i.src = src; await i.decode(); return [src, sizes, i.naturalWidth]; })); })()`);
+      for (const [src, sizes, ancho] of medidas) assert.ok(sizes === 'any' ? ancho > 0 : sizes.split(' ').some((t) => t === `${ancho}x${ancho}`), `${src}: ${ancho} de ${sizes}`);
+      assert.ok(medidas.length >= 8);
+      assert.equal(await p.js('document.querySelector("meta[name=apple-mobile-web-app-capable]").content'), 'yes');
+    }
+  },
+  async 'acceso con llave del dispositivo'(p) {
+    await p.c('WebAuthn.enable');
+    const { authenticatorId } = await p.c('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
+    await p.cargar();
+    assert.match(await p.texto('.rapido'), /Continuar con Google[\s\S]*Continuar con (Windows Hello|Apple|huella)/);
+    await p.captura('acceso-rapido');
+    await p.clic('[data-accion=google]');
+    assert.match(await p.texto('#hoja'), /todavía no está activo/, 'sin configurar no finge que funciona');
+    await p.clic('#hoja [data-accion=llave-nueva]'); await p.hasta('!!document.querySelector("#ll-nombre")');
+    await p.poner('#ll-nombre', 'Eva <b>'); await p.enviar('llave-nueva');
+    await p.hasta('!!document.querySelector("#b-peso")');
+    assert.equal(await p.js('document.querySelector("#hoja").open'), false);
+    const cuenta = () => p.js('JSON.parse(localStorage.getItem("kyzen-cuentas")).lista[0]');
+    const c = await cuenta();
+    assert.ok(c.llave.tipo === 'web' && c.llave.id && c.llave.publica && !c.hash, JSON.stringify(c));
+    // Cerrar sesión: no se abre sin la llave
+    await p.js('delete document.querySelector("#vista").dataset.listo'); await p.clic('[data-accion=salir]');
+    await p.hasta('!!document.querySelector("#vista")?.dataset.listo && !!document.querySelector("[data-accion=llave]")');
+    assert.equal(await p.js('document.querySelectorAll("[data-accion=abrir-perfil]").length'), 0, 'un perfil con llave no aparece como abierto');
+    await assert.rejects(p.js(`import('./js/cuentas.js').then((m) => m.entrarSinClave(${JSON.stringify(c.id)}))`), /protegido/);
+    await p.c('WebAuthn.setUserVerified', { authenticatorId, isUserVerified: false });
+    await p.clic('[data-accion=llave]'); await p.hasta('document.querySelector("#toast").textContent.includes("Inténtalo otra vez")', 100000);
+    assert.equal(await p.js('JSON.parse(localStorage.getItem("kyzen-cuentas")).activa'), null, 'sin verificar no entra');
+    await p.c('WebAuthn.setUserVerified', { authenticatorId, isUserVerified: true });
+    await p.clic('[data-accion=llave]'); await p.hasta('!!document.querySelector("#b-peso")');
+    assert.match(await p.texto(), /Hola, Eva <b>/);
+  },
+  async 'acceso con Google configurado (Google simulado)'(p) {
+    const ID = 'prueba-123.apps.googleusercontent.com';
+    let ultima; let alterar = (d) => d;
+    const b64 = (x) => Buffer.from(JSON.stringify(x)).toString('base64url');
+    const previo = oyentes.get(p.sesion);
+    oyentes.set(p.sesion, (m) => {
+      if (m.method !== 'Fetch.requestPaused') { previo(m); return; }
+      const { requestId, request } = m.params;
+      const responder = (tipo, cuerpo, codigo = 200, mas = []) => p.c('Fetch.fulfillRequest', { requestId, responseCode: codigo, responseHeaders: [{ name: 'Content-Type', value: tipo }, ...mas], body: Buffer.from(cuerpo).toString('base64') });
+      if (request.url.includes('config.js')) { responder('text/javascript', readFileSync(join(RAIZ, 'js/datos/config.js'), 'utf8').replace("googleClienteId: ''", `googleClienteId: '${ID}'`)); return; }
+      ultima = new URL(request.url).searchParams;
+      const token = [b64({ alg: 'RS256' }), b64(alterar({ iss: 'https://accounts.google.com', aud: ID, sub: '1077', name: 'Íñigo Núñez', nonce: ultima.get('nonce'), exp: Date.now() / 1000 + 3600 })), 'firma'].join('.');
+      responder('text/html', '', 302, [{ name: 'Location', value: `${ultima.get('redirect_uri')}#state=${ultima.get('state')}&id_token=${token}` }]);
+    });
+    await p.c('Network.enable'); await p.c('Network.setBypassServiceWorker', { bypass: true });
+    await p.c('Fetch.enable', { patterns: [{ urlPattern: '*/js/datos/config.js' }, { urlPattern: 'https://accounts.google.com/*' }] });
+    await p.cargar();
+    const entrar = async () => { await p.js('delete document.querySelector("#vista").dataset.listo'); await p.clic('[data-accion=google]'); await p.hasta('!!document.querySelector("#vista")?.dataset.listo'); };
+    // Una respuesta para otra app no entra
+    alterar = (d) => ({ ...d, aud: 'otra.apps.googleusercontent.com' });
+    await entrar();
+    assert.match(await p.texto('#toast'), /otra aplicación/); assert.ok(await p.js('!!document.querySelector("[data-accion=google]")'));
+    alterar = (d) => d;
+    await entrar();
+    await p.hasta('!!document.querySelector("#b-peso")');
+    assert.equal(ultima.get('scope'), 'openid profile', 'no pide el correo'); assert.equal(ultima.get('redirect_uri'), URL_APP);
+    assert.match(await p.texto(), /Hola, Íñigo Núñez/);
+    assert.ok(await p.js('!location.href.includes("id_token") && !JSON.stringify(localStorage).includes("firma")'), 'el token no se conserva');
+    await p.js('delete document.querySelector("#vista").dataset.listo'); await p.clic('[data-accion=salir]'); await p.hasta('!!document.querySelector("#vista")?.dataset.listo');
+    await entrar(); await p.hasta('!!document.querySelector("#b-peso")');
+    assert.equal(await p.js('JSON.parse(localStorage.getItem("kyzen-cuentas")).lista.length'), 1, 'la misma cuenta abre el mismo perfil');
+    // Un enlace con una respuesta que este dispositivo no pidió se rechaza
+    await p.js('delete document.querySelector("#vista").dataset.listo'); await p.clic('[data-accion=salir]'); await p.hasta('!!document.querySelector("#vista")?.dataset.listo');
+    await p.cargar('#state=x&id_token=a.b.c');
+    assert.match(await p.texto('#toast'), /venció/); assert.equal(await p.js('JSON.parse(localStorage.getItem("kyzen-cuentas")).activa'), null);
+  },
+  async 'marca limpia: sin usuario de GitHub ni correos, y compartir'(p) {
+    const PRIVADO = /github|mizkay|@[\w-]+\.\w/i;
+    await p.c('Page.addScriptToEvaluateOnNewDocument', { source: 'navigator.share = async (d) => { window.compartio = d; };' });
+    await p.cargar();
+    await p.poner('#a-nombre', 'Ana'); await p.poner('#a-usuario', 'ana@correo.mx'); await p.poner('#a-clave', '4821'); await p.enviar('crear-cuenta');
+    await p.hasta('!!document.querySelector("#b-peso")');
+    await p.js(`(()=>{const k='kyzen:'+JSON.parse(localStorage.getItem('kyzen-cuentas')).activa, e=JSON.parse(localStorage.getItem(k)); e.bienvenida.completada=true; e.modificado=Date.now()+1000; localStorage.setItem(k,JSON.stringify(e));})()`);
+    for (const ruta of ['inicio', 'progreso', 'fitness', 'habitos', 'apuntes', 'pro', 'perfil']) {
+      await p.cargar(`#${ruta}`);
+      assert.doesNotMatch(await p.js('document.body.innerText + document.title'), PRIVADO, ruta);
+    }
+    assert.match(await p.texto(), /Usuario: an•••[\s\S]*Comparte KYZEN App/);
+    await p.js('document.querySelector("#compartir").scrollIntoView()'); await p.captura('compartir');
+    await p.clic('[data-accion=compartir]'); await p.hasta('!!window.compartio');
+    const enviado = await p.js('window.compartio');
+    assert.equal(enviado.title, 'KYZEN App'); assert.doesNotMatch(JSON.stringify(enviado), PRIVADO);
+    await p.c('Page.navigate', { url: `${URL_APP}descargar.html` }); await p.hasta('!!document.documentElement.dataset.so');
+    assert.doesNotMatch(await p.js('document.body.innerText + document.title'), PRIVADO, 'descargar');
+    await p.clic('#compartir'); await p.hasta('!!window.compartio');
+    assert.doesNotMatch(JSON.stringify(await p.js('window.compartio')), PRIVADO);
   },
 };
 

@@ -1,6 +1,6 @@
 {
   "id": "./",
-  "name": "KYZEN",
+  "name": "KYZEN App",
   "short_name": "KYZEN",
   "description": "Cada día es una oportunidad para evolucionar.",
   "lang": "es-MX",
@@ -10,9 +10,15 @@
   "background_color": "#170c38",
   "theme_color": "#f7f6fb",
   "icons": [
+    { "src": "iconos/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "iconos/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "iconos/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
     { "src": "iconos/icono.svg", "sizes": "any", "type": "image/svg+xml" },
-    { "src": "iconos/icono-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "iconos/icono-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "iconos/icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "iconos/favicon.ico", "sizes": "16x16 32x32 48x48", "type": "image/x-icon" }
+  ],
+  "categories": [
+    "health",
+    "fitness",
+    "lifestyle"
   ]
 }

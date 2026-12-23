@@ -83,6 +83,14 @@ export async function entregarArchivo(nombre, blob) {
   return lugar;
 }
 
+/** Hoja de compartir de Android con texto y enlace. */
+export const compartirNativo = ({ title, text, url }) => llamar('Share', 'share', { title, text, dialogTitle: `Compartir ${title}`, ...(url ? { url } : {}) });
+
+// ---------- Bloqueo del teléfono (huella, rostro o PIN) ----------
+export const biometriaDisponible = () => insistir('Biometria', 'disponible');
+/** Pide la huella, el rostro o el PIN del teléfono. Lanza si se cancela. */
+export const pedirBiometria = (titulo) => llamar('Biometria', 'pedir', { titulo });
+
 let barras = null;
 /** Barras del sistema con el fondo del tema y sus iconos claros u oscuros según haga falta. */
 export function pintarBarras(fondo) {

@@ -3,13 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="description" content="KYZEN: cada día es una oportunidad para evolucionar.">
+  <meta name="description" content="KYZEN App: cada día es una oportunidad para evolucionar.">
   <meta name="theme-color" content="#f7f6fb">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'">
-  <title>KYZEN</title>
+  <title>KYZEN App</title>
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" href="iconos/icono.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="iconos/icono-180.png">
+  <link rel="icon" href="iconos/favicon.ico" sizes="48x48">
+  <link rel="icon" href="iconos/icono.svg" sizes="any" type="image/svg+xml">
+  <link rel="apple-touch-icon" sizes="180x180" href="iconos/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="KYZEN">
   <link rel="stylesheet" href="css/estilos.css">
   <link rel="modulepreload" href="js/app.js">
@@ -75,6 +79,13 @@
   <link rel="modulepreload" href="js/vistas/bitacora.js">
   <link rel="modulepreload" href="js/vistas/rangos.js">
   <link rel="modulepreload" href="js/vistas/pro.js">
+  <link rel="modulepreload" href="js/datos/config.js">
+  <link rel="modulepreload" href="js/compartir.js">
+  <link rel="modulepreload" href="js/instalar.js">
+  <link rel="modulepreload" href="js/acceso-rapido.js">
+  <link rel="modulepreload" href="js/logica/plataforma.js">
+  <link rel="modulepreload" href="js/logica/llave.js">
+  <link rel="modulepreload" href="js/logica/google.js">
 </head>
 <body>
   <main id="vista" tabindex="-1"></main>

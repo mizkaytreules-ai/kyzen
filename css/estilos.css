@@ -263,3 +263,9 @@ body::before { content: ''; position: fixed; inset: 0 0 auto; height: env(safe-a
 .plato { flex: none; position: relative; width: 92px; height: 70px; border-radius: 12px; overflow: hidden; background: var(--panel2); display: block; } .plato svg, .plato img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .grande-foto { width: 100%; height: auto; aspect-ratio: 4 / 3; border-radius: 18px; } .credito { font-size: .74rem; }
 .sonidos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; } .sonido { min-height: 104px; padding: 12px 6px; display: grid; justify-items: center; align-content: center; gap: 8px; border-radius: 16px; border: 2px solid var(--borde); background: var(--panel); font-size: .88rem; font-weight: 650; } .sonido span { font-size: 1.8rem; } .sonido[aria-pressed='true'] { border-color: var(--acento); background: var(--panel2); }
+/* Acceso rápido */
+.rapido { display: grid; gap: 10px; } .rapido > small, .rapido > .enlace { text-align: center; }
+.rapido .boton { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 52px; } .rapido .boton svg { flex: none; } .rapido .boton small { display: block; font-weight: 500; }
+.rapido .google { background: #fff; color: #1f1f1f; box-shadow: inset 0 0 0 1px #747775; } .rapido .google small { color: #5f6368; }
+.rapido .llave { background: #111; color: #fff; box-shadow: inset 0 0 0 1px #8885; }
+.separador { display: flex; align-items: center; gap: 12px; font-size: .9rem; } .separador::before, .separador::after { content: ''; flex: 1; height: 1px; background: var(--borde); }
