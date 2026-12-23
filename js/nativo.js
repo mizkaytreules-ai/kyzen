@@ -71,10 +71,11 @@ export async function entregarArchivo(nombre, blob) {
 }
 
 let barras = null;
-/** Iconos de la barra de estado claros u oscuros según el fondo del tema. */
+/** Barras del sistema con el fondo del tema y sus iconos claros u oscuros según haga falta. */
 export function pintarBarras(fondo) {
-  if (!esNativa) return;
+  if (!esNativa || fondo === barras) return;
+  barras = fondo;
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(fondo.slice(i, i + 2), 16));
-  const estilo = r * 0.3 + g * 0.6 + b * 0.1 < 128 ? 'DARK' : 'LIGHT';
-  if (estilo !== barras) { barras = estilo; llamar('SystemBars', 'setStyle', { style: estilo }).catch(() => {}); }
+  llamar('SystemBars', 'setStyle', { style: r * 0.3 + g * 0.6 + b * 0.1 < 128 ? 'DARK' : 'LIGHT' }).catch(() => {});
+  llamar('Barras', 'fondo', { color: fondo }).catch(() => {});
 }

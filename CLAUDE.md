@@ -128,3 +128,6 @@ Cualquier campo de un día puede faltar: la lógica debe tolerarlo.
   - Cápsulas sin abrir: a las 09:00 de su fecha `abre`, sin revelar el texto. `ruta: 'apuntes'`.
   - Enfoque en curso: al terminar; `ruta: 'habitos'`.
   - Si se supera `maximo`: se conservan enfoque, cápsulas y propios de una vez; luego, el resto por cercanía. Con bienvenida sin completar o `ajustes.notificaciones === false` devuelve `[]`.
+- Las ramas `prueba-*` compilan y prueban en el emulador (`movil/prueba-emulador.mjs`) sin publicar; `main` publica solo si esa prueba pasa. `versionCode` crece con cada compilación.
+- `movil/android/.../Barras.java` es el único código Java propio: pinta tras las barras del sistema el fondo del tema.
+- Las imágenes de `descargar.html` están en `descarga/` y usan datos de ejemplo (la página lo dice). No van en `sw.js`.

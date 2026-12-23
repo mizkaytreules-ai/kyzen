@@ -138,6 +138,17 @@ assert.equal(await js('JSON.parse(localStorage.getItem("kyzen-cuentas")).cuentas
 assert.match(await js('Object.values(localStorage).join()'), /Suena cerrada/, 'los datos siguen tras cerrar');
 listo('al tocarla se abre Apuntes con los datos guardados');
 
+// Tema oscuro: la barra de estado toma el color del tema, también con la página desplazada
+await clic('#nav [data-valor="perfil"]');
+await clic('[data-accion="tema"][data-valor="profesional"]');
+await js('scrollTo(0, 400)');
+await pausa(1500);
+captura('8-tema-oscuro');
+const crudo = execFileSync('adb', ['exec-out', 'screencap'], { maxBuffer: 1e8 });
+const punto = 16 + 4 * (12 * crudo.readUInt32LE(0) + Math.round(crudo.readUInt32LE(0) * 0.4));
+assert.ok([0, 1, 2].every((i) => crudo[punto + i] < 40), `barra de estado oscura: ${[...crudo.subarray(punto, punto + 3)]}`);
+listo('las barras siguen el tema');
+
 // 5) Actualizar encima conserva los datos
 adb('install', '-r', apk);
 abrir();

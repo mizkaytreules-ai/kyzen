@@ -204,3 +204,5 @@ input[type='date'], input[type='time'] { min-width: 0; padding-inline: 8px; }
 .campos:has([type='date']) { grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); }
 .enlazado { display: grid; place-content: center; text-align: center; text-decoration: none; }
 #toast[hidden] { display: none; }
+/* Al desplazarse, el contenido no pasa por debajo del reloj del teléfono. */
+body::before { content: ''; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top); background: var(--fondo); z-index: 5; }

@@ -731,6 +731,29 @@ const escenarios = {
     await p.cargar('#fitness');
     assert.match(await p.texto(), /Arma tu rutina/);
   },
+  async 'zonas seguras del teléfono'(p) {
+    await p.entrar();
+    await p.c('Emulation.setSafeAreaInsetsOverride', { insets: { top: 40, bottom: 24 } });
+    await p.ir('perfil');
+    await p.js('scrollTo(0, 300)');
+    assert.equal(await p.js('getComputedStyle(document.body, "::before").height'), '40px', 'la franja del reloj queda cubierta');
+    assert.ok(await p.js('document.querySelector("#nav button").getBoundingClientRect().bottom <= innerHeight - 24'), 'la navegación queda sobre los gestos');
+    await p.captura('zonas-seguras');
+  },
+  async 'página de descarga'(p) {
+    await p.c('Page.navigate', { url: `${URL_APP}descargar.html` });
+    await p.hasta('document.readyState === "complete" && !!document.querySelector("#descargar")');
+    assert.ok(await p.js('[...document.querySelectorAll(".boton")].every((b) => b.href === "https://github.com/mizkaytreules-ai/kyzen/releases/latest/download/KYZEN.apk")'));
+    for (const [w, h] of [[320, 640], [390, 844], [820, 1180], [1366, 768]]) {
+      await p.c('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: w < 700 });
+      await p.sinDesborde(`descarga a ${w}px`);
+      await p.js('document.querySelectorAll("img").forEach((i) => { i.loading = "eager"; })');
+      await p.hasta('[...document.images].every((i) => i.complete && i.naturalWidth > 0)');
+      if (CAPTURAS) writeFileSync(join(CAPTURAS, `descarga-${w}.png`), Buffer.from((await p.c('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, clip: { x: 0, y: 0, width: w, height: await p.js('document.documentElement.scrollHeight'), scale: 1 } })).data, 'base64'));
+    }
+    const rotos = await p.js('[...document.querySelectorAll("a[href^=\\"#\\"]")].filter((a) => !document.querySelector(a.getAttribute("href"))).length');
+    assert.equal(rotos, 0, 'enlaces internos válidos');
+  },
 };
 
 if (process.env.MEDIR) {
@@ -763,7 +786,9 @@ try {
   };
   await Promise.all([1, 2].map(async () => { while (cola.length) await correr(cola.shift()); }));
 } finally {
-  await cdp('Browser.close').catch(() => {});
+  // Chrome puede cerrarse sin contestar: no se le espera indefinidamente.
+  await Promise.race([cdp('Browser.close').catch(() => {}), pausa(3000)]);
+  chrome.kill();
   servidor.kill();
   await pausa(500);
   if (!process.env.CONSERVAR) try { rmSync(temporal, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* Windows puede tardar en soltar el perfil */ }
