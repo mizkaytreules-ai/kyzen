@@ -122,17 +122,19 @@ let reloj = null;
 let bloqueo = null;
 const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
-export function iniciarReloj(segundos, etiqueta, alTerminar) {
+/** Un reloj `exclusivo` (Modo Enfoque) no se reemplaza por otro; `alCerrar` corre si se cierra antes de terminar. */
+export function iniciarReloj(segundos, etiqueta, alTerminar, { exclusivo = false, alCerrar } = {}) {
+  if (reloj?.exclusivo && !reloj.terminado) { toast('Estás en Modo Enfoque. Termínalo antes de usar otro cronómetro.', 'error'); return; }
   prepararAudio();
   detenerReloj();
-  reloj = { fin: Date.now() + segundos * 1000, etiqueta, alTerminar, ciclo: setInterval(latir, 250) };
+  reloj = { fin: Date.now() + segundos * 1000, etiqueta, alTerminar, exclusivo, alCerrar, ciclo: setInterval(latir, 250) };
   // Evita que la pantalla se apague: con el celular bloqueado el navegador no puede sonar.
   const mio = reloj;
   navigator.wakeLock?.request('screen').then((b) => { if (reloj === mio) bloqueo = b; else b.release(); }).catch(() => {});
   const c = $('#descanso');
   c.className = '';
   c.hidden = false;
-  c.innerHTML = `<div class="crece"><small>${esc(etiqueta)}</small><div class="numero" role="timer"></div></div><button class="redondo" data-accion="reloj-mas" aria-label="Agregar 15 segundos">+15</button><button class="redondo" data-accion="reloj-parar" aria-label="Cerrar temporizador">✕</button>`;
+  c.innerHTML = `<div class="crece"><small>${esc(etiqueta)}</small><div class="numero" role="timer"></div></div>${exclusivo ? '' : '<button class="redondo" data-accion="reloj-mas" aria-label="Agregar 15 segundos">+15</button>'}<button class="redondo" data-accion="reloj-parar" aria-label="Cerrar temporizador">✕</button>`;
   latir();
 }
 function latir() {
@@ -153,8 +155,10 @@ export function detenerReloj() {
   clearInterval(reloj.ciclo);
   bloqueo?.release().catch(() => {});
   bloqueo = null;
+  const { terminado, alCerrar } = reloj;
   reloj = null;
   $('#descanso').hidden = true;
+  if (!terminado) alCerrar?.();
 }
 acciones['reloj-mas'] = () => {
   if (!reloj) return;

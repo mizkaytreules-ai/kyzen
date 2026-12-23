@@ -17,14 +17,15 @@ Claude planifica, revisa y prueba en navegador real. Codex (`/codex:rescue`) esc
 
 ## Comandos
 - Abrir: doble clic en `abrir_kyzen.bat` (sirve en `http://localhost:4173`).
-- Pruebas: `node --test pruebas/*.test.mjs` y `node pruebas/navegador.mjs` (Chrome real, ~80 s). `SOLO=texto` filtra escenarios, `MEDIR=1` mide el arranque, `KYZEN_URL=https://…/` prueba la versión publicada y un argumento indica la carpeta de capturas.
-- Al cambiar cualquier archivo servido, subir `VERSION` en `sw.js`.
+- Pruebas: `node --test pruebas/*.test.mjs` y `node pruebas/navegador.mjs` (Chrome real, ~2 min). `SOLO=texto` filtra escenarios, `MEDIR=1` mide el arranque, `KYZEN_URL=https://…/` prueba la versión publicada y un argumento indica la carpeta de capturas.
+- Al cambiar cualquier archivo servido, subir `VERSION` en `sw.js` y `VERSION_APP` en `js/ui.js`; los archivos nuevos van en `sw.js` y como `modulepreload` en `index.html`.
 
 ## Estructura
 - `index.html`, `manifest.webmanifest`, `sw.js`, `servidor.mjs`, `abrir_kyzen.bat`
 - `css/` estilos y 6 temas · `iconos/` · `pruebas/`
 - `js/app.js` arranque, navegación y eventos · `js/almacen.js` estado y persistencia · `js/ui.js` utilidades de interfaz
 - `js/nucleo.js` pintado, XP, temporizador y acciones compartidas · `js/datos/alimentos.js` estimador local de comidas
+- `js/fotos.js` cámara y fotos · `js/permisos.js` permisos y notificaciones · `js/ambiente.js` lluvia y ruido generados · `js/avisos.js` vigilancia de recordatorios
 - `js/vistas/` una vista por pestaña · `js/datos/` catálogos · `js/logica/` funciones puras, sin DOM ni almacenamiento
 
 ## Estado (contrato)
@@ -92,3 +93,24 @@ Cualquier campo de un día puede faltar: la lógica debe tolerarlo.
 - `js/logica/energia.js`: `MODOS` (`[id, icono, nombre, descripción]`: supervivencia, normal, guerra), `habitoDelDia(habito, modo)` → `{ nombre, xp }`: supervivencia = versión mínima de ≤ 5 min específica por id (biblia, entrenar, agua, bateria, estudiar, proyectos, dormir, finanzas) o "5 minutos: <nombre>" y la mitad del XP redondeada a múltiplo de 5; los otros modos no cambian. `BONO_GUERRA = 30`.
 - `js/logica/entrenos.js`: `generarRutina` acepta `restricciones` (rodilla evita sentadilla y desplante; hombro evita vertical, inclinado, frances; espalda evita bisagra; nunca devuelve vacío) y `soloCorporal`; nueva `rutinaMinima({ semilla, restricciones })` → 3 ejercicios corporales de grupos distintos, sin material ni barra (`dominada` y `remo-invertido` no), `{ejercicioId, series:1, reps:10, descanso:30}`.
 - `js/logica/espejo.js`: `descubrimientos(estado, hoy)` → `{ dias, faltan, hallazgos: [{ icono, titulo, texto, muestra }] }`. Usa los 60 días anteriores a hoy con registros reales; `dias` = días con datos, `faltan` = los que faltan para 7. Compara grupos de ≥ 4 días cada uno: sueño ≥ 7 h contra < 7 h y cumplimiento; meta de agua y ánimo; entrenar y ánimo; entrenar y cumplimiento de los demás hábitos; sueño y ánimo; mejor y peor día de la semana (≥ 3 de cada uno). Solo informa diferencias relevantes (≥ 15 puntos porcentuales o ≥ 0.7 de ánimo), ordenadas por tamaño, máximo 4, en ambos sentidos (también si contradicen lo esperado). El texto da los números y el tamaño de muestra sin afirmar causa; la tarjeta aclara que son coincidencias. Un dato ausente no cuenta como cero; excepción: en un día con algún hábito marcado, los hábitos sin marcar (desde la primera vez que se usaron) cuentan como pendientes y no haber entrenado cuenta como "sin entreno".
+
+## Permisos, apuntes, enfoque, retos y metas (v3.1, contrato)
+- Estado `version: 4`. Campos nuevos (ausentes = vacíos):
+  - `propios: [{ id, titulo, etiqueta:'gym'|'comida'|'agua'|'estudio'|'personal', fecha:'YYYY-MM-DD', hora:'HH:MM', repetir:'no'|'diario'|'laborables'|'semanal', activo:bool }]` (`fecha` = primera vez; semanal repite ese día de la semana).
+  - `apuntes: [{ id, texto, etiqueta, creado: ms, editado: ms }]` · `capsulas: [{ id, texto, creada:'YYYY-MM-DD', abre:'YYYY-MM-DD', abierta:bool }]`
+  - `metas: [{ id, titulo, inicio, fin /* fechas */, hitos:[{ id, texto, hecho:bool }] }]` (máximo 3).
+  - `dias[f].reto: null|{ id, hecho:bool }`, `dias[f].enfoque: minutos`, `comidas[].foto: id|null`, `perfil.foto: id|null`, `ajustes.notificaciones|camara: bool`, `ajustes.ambiente: 'lluvia'|'blanco'|'silencio'`.
+- **Avisos:** sin servidor no hay avisos a hora exacta con la app cerrada; la interfaz lo dice y ofrece `.ics` para el calendario del teléfono.
+- **Fotos:** solo en IndexedDB (`kyzen-fotos`), reducidas a JPEG (sin GPS). No van en el respaldo `.json` y la interfaz lo dice. Sin Gemini no se analiza la imagen: nunca fingir que sí.
+- `js/logica/apuntes.js` (puro):
+  - `ETIQUETAS` = `[[id, icono, nombre]]` en el orden de arriba. `REPETIR` = `[[id, nombre]]`.
+  - `ocurreEn(recordatorio, fecha)` → bool (nunca antes de `fecha`; inactivo = false).
+  - `propiosPendientes(estado, ahora: Date)` → `[{ clave:'p:<id>@HH:MM', id, hora, fecha, icono, titulo, texto, destino:'apuntes' }]`, ordenados: los que se repiten, si hoy ocurre, ya llegó la hora y `dias[hoy].avisos[clave]` no es true; los de una vez, activos y con fecha y hora ya cumplidas (también de días anteriores, el texto dice de cuándo).
+  - `proximaVez(recordatorio, ahora)` → `{ fecha, hora }|null`.
+  - `buscarApuntes(apuntes, consulta, etiqueta='')` → copia, más recientes primero; sin distinguir acentos ni mayúsculas; todas las palabras deben aparecer (en texto o nombre de etiqueta).
+  - `capsulasListas(capsulas, hoy)` → las que ya abren y siguen sin abrirse. `diasPara(hoy, fecha)` → días de calendario (sin errores por cambio de horario).
+  - `aICS(recordatorios, ahora)` → texto iCalendar válido (RFC 5545): CRLF, líneas ≤ 75 octetos UTF-8 plegadas sin partir caracteres, escapes de `\ ; ,` y saltos, hora local flotante, `UID` estable, `DTSTAMP` UTC, `RRULE` según repetición (laborables = `BYDAY=MO,TU,WE,TH,FR`, con DTSTART en un día que ocurra), duración 10 min y `VALARM` DISPLAY a la hora exacta. Omite inactivos.
+- `js/logica/metas.js`: `avanceMeta(meta)` → 0..100 entero (sin hitos = 0; 100 solo si todos están hechos), `estadoMeta(meta, hoy)` → `{ pct, dia /* 1..90 */, quedan, ritmo:'lista'|'vencida'|'bien'|'atrasada' }` (atrasada: avance más de 15 puntos por debajo del tiempo transcurrido).
+- `js/datos/retos.js`: `RETOS` (≥ 32, al menos 8 por tipo): `{ id, tipo:'fisico'|'mental'|'hidratacion'|'enfoque', icono, titulo, texto, segundos: 0|n /* temporizador opcional */, evita:[restricciones de cuerpo], gym:false }`; realizables hoy, ≤ 15 min, sin gastar, seguros (nada de ayunos, exceso de agua, aguantar la respiración ni esfuerzos máximos). `js/logica/retos.js`: `XP_RETO = 50`, `retoDelDia(estado, fecha)` → reto: si `dias[fecha].reto.id` existe, ese; si no, determinista por fecha, respeta `restricciones`, prefiere tipos según objetivo y pilares o hábitos, varía el tipo entre días seguidos y no repite el mismo reto en 7 días; en `supervivencia` solo retos de ≤ 5 min.
+- `js/datos/rapidas.js`: `RAPIDAS` (≥ 18, al menos 5 por tipo): `{ id, tipo:'movilidad'|'hiit'|'core', icono, nombre, minutos /* 4..15, coherente con la suma */, evita:[...], pasos:[{ nombre, segundos, descanso, nota /* técnica concreta */ }] }`, sin material. Cada restricción de cuerpo deja al menos 2 opciones por tipo. HIIT incluye calentamiento y vuelta a la calma, y opciones sin saltos.
+- `js/datos/recetas.js`: además de los 4 momentos, `'escuela'` (para llevar a escuela o trabajo: aguanta sin refrigerar 4 h o lo indica) y `'preentreno'` (ligero, carbohidrato fácil). Total ≥ 64: ≥ 10 por momento. Al registrar: escuela → comida, preentreno → snack.

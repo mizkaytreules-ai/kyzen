@@ -6,6 +6,7 @@ import { recordatoriosPorHorario } from '../logica/recordatorios.js';
 import { interpretarHora, recordatoriosDesde } from '../logica/horario.js';
 import { vistas, acciones, envios, pintar } from '../nucleo.js';
 import { esc, num, logo, toast, prepararAudio } from '../ui.js';
+import { tarjetaPermisos } from '../permisos.js';
 import { COMPLEXIONES } from './perfil.js';
 import { grupo, completo, marcados, textoOtro, conOtro, nombreObjetivo, camposAlimentacion, guardarAlimentacion, RESTRICCIONES_CUERPO } from './preguntas.js';
 
@@ -41,6 +42,7 @@ function resumen(p) {
       ${avisos.map((a) => `<p class="aviso">${esc(a)}</p>`).join('')}
       <p>¿Un día pesado? Elige <strong>Supervivencia</strong> en Inicio: tus hábitos bajan a 5 minutos y tu racha sigue.</p>
       <small>Son estimaciones, no una indicación médica.${p.edad < 18 ? ' Como eres menor de 18, usamos ajustes suaves: coméntalo con tu familia o un profesional.' : ''}</small></section>
+    ${tarjetaPermisos()}
     <button class="boton principal" data-accion="empezar">Empezar mi día</button><button class="enlace" data-accion="paso-atras" style="text-align:center">Corregir mis respuestas</button>`;
 }
 

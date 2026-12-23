@@ -6,6 +6,8 @@ import { MODOS, habitoDelDia, BONO_GUERRA } from '../logica/energia.js';
 import { vistas, acciones, envios, PILARES, nivelActual, rango, cambiar, marcarHabito, revisarBono } from '../nucleo.js';
 import { $, $$, esc, num, logo, barra, abrirHoja, cerrarHoja, fechaCorta } from '../ui.js';
 import { tarjetaRadar } from './progreso.js';
+import { tarjetaReto } from './reto.js';
+import { accesoApuntes } from './apuntes.js';
 import { abrirPestana } from './fitness.js';
 import { tarjetaRecordatorios, campana } from '../avisos.js';
 
@@ -39,6 +41,8 @@ vistas.inicio = {
       <div class="fila"><h2>Hábitos de hoy</h2><span class="numero">${hechos}/${estado.habitos.length}</span></div>
       <ul class="lista">${estado.habitos.map((h) => { const v = habitoDelDia(h, d.energia); return `<li><button class="check" data-accion="habito-hoy" data-valor="${esc(h.id)}" aria-pressed="${d.habitos[h.id] === 'hecho'}"><span class="crece">${esc(h.icono)} ${esc(v.nombre)}</span><small>+${d.xp[`h:${h.id}`] ?? v.xp} XP</small></button></li>`; }).join('') || '<li><p>Agrega tu primer hábito en la pestaña Hábitos.</p></li>'}</ul>
     </section>
+    ${tarjetaReto()}
+    ${accesoApuntes()}
     ${tarjetaRadar()}
     <section class="tarjeta"><h2>Miza AI sugiere</h2>${listaConsejos()}</section>`;
   },

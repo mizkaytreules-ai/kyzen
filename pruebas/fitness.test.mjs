@@ -44,7 +44,7 @@ test('ejercicios con fichas completas y grupos cubiertos', () => {
 
 test('recetas por porción con instrucciones y valores compatibles', () => {
   validarCatalogo(RECETAS, 32)
-  assert.deepEqual(new Set(RECETAS.map(r => r.momento)), new Set(['desayuno', 'comida', 'cena', 'snack']))
+  assert.deepEqual(new Set(RECETAS.map(r => r.momento)), new Set(['desayuno', 'comida', 'cena', 'snack', 'escuela', 'preentreno']))
   for (const r of RECETAS) {
     for (const n of [r.kcal, r.proteina, r.costo, r.minutos]) assert.ok(Number.isFinite(n) && n > 0)
     assert.ok(r.kcal >= 4 * r.proteina)

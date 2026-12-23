@@ -2,7 +2,7 @@
 import { cargar, avisos } from './almacen.js';
 import { claveFecha } from './logica/fechas.js';
 import { acciones, envios, cambios, pintar, ir } from './nucleo.js';
-import { $, cerrarHoja, toast } from './ui.js';
+import { $, cerrarHoja, toast, prepararAudio } from './ui.js';
 import { vigilarRecordatorios } from './avisos.js';
 import './vistas/acceso.js';
 import './vistas/bienvenida.js';
@@ -12,6 +12,8 @@ import './vistas/fitness.js';
 import './vistas/nutricion.js';
 import './vistas/habitos.js';
 import './vistas/perfil.js';
+import './vistas/apuntes.js';
+import { reanudarEnfoque } from './vistas/enfoque.js';
 
 acciones.ir = (el) => { cerrarHoja(); ir(el.dataset.valor); };
 acciones['cerrar-hoja'] = cerrarHoja;
@@ -47,6 +49,10 @@ await cargar();
 pintar();
 $('#vista').dataset.listo = '1';
 vigilarRecordatorios();
+reanudarEnfoque();
+// El navegador solo deja sonar alertas después de un toque.
+document.addEventListener('click', prepararAudio, { once: true });
+navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.ruta) ir(e.data.ruta); });
 
 if ('serviceWorker' in navigator && isSecureContext) {
   // Al publicarse una versión nueva se aplica cuando la app queda en segundo plano, sin interrumpir.

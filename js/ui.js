@@ -1,4 +1,5 @@
 // Utilidades de interfaz compartidas por todas las vistas.
+export const VERSION_APP = '3.1.0'; // igual que VERSION en sw.js
 export const $ = (sel, raiz = document) => raiz.querySelector(sel);
 export const $$ = (sel, raiz = document) => [...raiz.querySelectorAll(sel)];
 

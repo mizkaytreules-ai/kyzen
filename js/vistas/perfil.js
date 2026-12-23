@@ -5,7 +5,9 @@ import { claveFecha } from '../logica/fechas.js';
 import { TEMAS } from '../logica/niveles.js';
 import { actividadPorDias } from '../logica/plan.js';
 import { vistas, acciones, envios, cambios, cabecera, nivelActual, pintar, cambiar, abierta, candado, temaAbierto, temaActivo } from '../nucleo.js';
-import { $, esc, logo, opciones, toast, abrirHoja, cerrarHoja } from '../ui.js';
+import { $, esc, logo, opciones, toast, abrirHoja, cerrarHoja, VERSION_APP } from '../ui.js';
+import { tarjetaPermisos } from '../permisos.js';
+import { pedirFoto, guardarFoto, borrarFoto } from '../fotos.js';
 import { OBJETIVOS, conOpcionOtro } from './nutricion.js';
 
 const ESTILO = { inicio: 'Blanco y morado', disciplina: 'Blanco y azul eléctrico', profesional: 'Negro y plata', crecimiento: 'Negro y esmeralda', imparable: 'Negro y dorado', elite: 'Cristal y diamante' };
@@ -42,8 +44,11 @@ vistas.perfil = {
       <div class="temas">${TEMAS.map((t, i) => `<button class="tema" data-tema="${t.id}" data-accion="tema" data-valor="${t.id}" aria-pressed="${temaActivo() === t.id}">${logo(i, 48)}<strong>${esc(t.nombre)}</strong><small>${ESTILO[t.id]}<br>${nivel >= t.nivel ? 'Desbloqueado' : `${temaAbierto(t.id) ? '' : '🔒 '}Nivel ${t.nivel}`}</small></button>`).join('')}</div>
       <button class="boton" data-accion="tema" data-valor="" aria-pressed="${!a.tema}">${a.tema ? 'Volver al tema de mi nivel' : '✓ Usando el tema de tu nivel'}</button>
       <button class="check" data-accion="creador" aria-pressed="${a.creador}"><span>Modo Creador<br><small>Abre todas las funciones y temas sin esperar al nivel</small></span></button></section>
+    ${tarjetaPermisos()}
     ${tarjetaCuenta()}
-    <section class="tarjeta"><h2>Tus datos</h2><form data-enviar="perfil">
+    <section class="tarjeta"><h2>Tus datos</h2>
+      <div class="fila"><span class="retrato">${p.foto ? `<img data-foto="${esc(p.foto)}" alt="Tu foto de perfil">` : '👤'}</span><div class="grupo crece"><button class="boton" data-accion="foto-perfil">${p.foto ? 'Cambiar foto' : 'Agregar foto'}</button>${p.foto ? '<button class="boton" data-accion="quitar-foto-perfil">Quitar</button>' : ''}</div></div>
+      <form data-enviar="perfil">
       <label>Nombre<input id="p-nombre" name="nombre" required maxlength="40" value="${esc(p.nombre)}"></label>
       <div class="campos"><label>Peso (kg)<input id="p-peso" name="peso" type="number" inputmode="decimal" step="any" min="25" max="350" value="${p.peso ?? ''}"></label><label>Estatura (cm)<input id="p-estatura" name="estatura" type="number" inputmode="numeric" min="100" max="250" value="${p.estatura ?? ''}"></label><label>Edad<input id="p-edad" name="edad" type="number" inputmode="numeric" min="10" max="110" value="${p.edad ?? ''}"></label>
       <label>Complexión<select id="p-complexion" name="complexion">${opciones(conOpcionOtro(COMPLEXIONES, p.complexionOtro), p.complexion)}</select></label><label>Entrenas en<select id="p-entorno" name="entorno">${opciones(conOpcionOtro(ENTORNOS, p.entornoOtro), p.entorno)}</select></label>
@@ -54,11 +59,12 @@ vistas.perfil = {
     <section class="tarjeta"><h2>Respaldo</h2><p>Tus datos viven solo en este dispositivo. Exporta aquí e importa en tu celular, iPad o laptop.</p>
       <button class="boton principal" data-accion="exportar">Exportar Respaldo (.json)</button>
       <button class="boton" data-accion="elegir-archivo">Importar Respaldo (.json)</button><input id="archivo" type="file" accept=".json,application/json" data-cambio="archivo" hidden>
-      <small>Importar reemplaza lo que haya en este dispositivo; no mezcla los dos.</small></section>
+      <small>Importar reemplaza lo que haya en este dispositivo; no mezcla los dos. Las fotos no van en el respaldo: descárgalas desde Progreso o tus comidas.</small></section>
     <section class="tarjeta"><h2>Ajustes</h2>
       <button class="check" data-accion="sonido" aria-pressed="${a.sonido}">Sonido en cronómetro y recordatorios</button>
       <button class="boton" data-accion="recordatorios">Configurar recordatorios</button>
       <h3>Instalar</h3>${instalada ? '<p>KYZEN ya está instalada.</p>' : instalar ? '<button class="boton" data-accion="instalar">Instalar KYZEN</button>' : '<p>Android: menú ⋮ de Chrome, "Instalar app". iPad: Compartir en Safari, "Agregar a inicio".</p>'}
+      <small id="version">KYZEN v${VERSION_APP}</small>
       ${abierta('gemini') ? `<details id="gemini"><summary>Conectar Google Gemini (opcional)</summary><form data-enviar="gemini"><label>API Key<input id="g-key" name="key" type="password" autocomplete="off" maxlength="200" value="${esc(a.geminiKey)}"></label><label>Modelo<input id="g-modelo" name="modelo" required pattern="[A-Za-z0-9_.\\-]{3,60}" value="${esc(a.geminiModelo)}"></label><button class="boton">Guardar</button></form><small>La clave se guarda solo en este dispositivo y no se incluye en el respaldo. Déjala vacía para desconectar.</small></details>` : candado('gemini')}
     </section>`;
   },
@@ -69,6 +75,9 @@ acciones.tema = (el) => {
   if (t && !temaAbierto(t.id)) { toast(`El tema ${t.nombre} se abre en el nivel ${t.nivel}`); return; }
   cambiar(() => { estado.ajustes.tema = el.dataset.valor || null; });
 };
+const cambiarFoto = async (id) => { const previa = estado.perfil.foto; cambiar(() => { estado.perfil.foto = id; }, { mensaje: id ? 'Foto guardada' : 'Foto quitada' }); if (previa) await borrarFoto(previa); };
+acciones['foto-perfil'] = () => pedirFoto('Foto de perfil', async (b) => cambiarFoto(await guardarFoto(b, 'perfil')), { frontal: true });
+acciones['quitar-foto-perfil'] = () => cambiarFoto(null);
 acciones.sonido = () => cambiar(() => { estado.ajustes.sonido = !estado.ajustes.sonido; });
 acciones.instalar = async () => { await instalar?.prompt(); instalar = null; pintar(); };
 envios.perfil = (d) => cambiar(() => {

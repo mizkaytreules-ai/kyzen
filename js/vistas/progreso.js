@@ -4,6 +4,7 @@ import { calcularRacha } from '../logica/racha.js';
 import { descubrimientos } from '../logica/espejo.js';
 import { xpTotal, TEMAS } from '../logica/niveles.js';
 import { vistas, acciones, PILARES, nivelActual, cabecera, pintar } from '../nucleo.js';
+import { tarjetaMetas, tarjetaAvances } from './metas.js';
 import { esc, num, barra, fechaCorta, segmentos } from '../ui.js';
 
 let pilar = 'espiritual';
@@ -69,7 +70,9 @@ vistas.progreso = {
       <div class="columnas">${semana.map(([f, v]) => `<button data-accion="dia-xp" data-valor="${f}" aria-pressed="${f === elegido[0]}" aria-label="${esc(fechaCorta(f))}: ${v} XP"><i style="height:${(v / max) * 80}%"></i>${esc(fechaCorta(f, { weekday: 'short' }))}</button>`).join('')}</div>
       <small>${suenos.length ? `Sueño promedio: ${num(suenos.reduce((a, b) => a + b, 0) / suenos.length, 1)} h` : 'Registra tu sueño en Hábitos para ver tu promedio.'}</small>
     </section>
+    ${tarjetaMetas()}
     ${tarjetaEspejo()}
+    ${tarjetaAvances()}
     ${tarjetaRadar()}
     <section class="tarjeta"><h2>Diario de reflexiones</h2>
       ${notas.length ? `<ul class="lista">${notas.map(([f, d]) => `<li><small>${['', '😔', '😴', '😐', '🙂', '😄'][d.checkin.animo]} ${esc(fechaCorta(f, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }))}</small><div class="respuesta">${esc(d.checkin.reflexion)}</div></li>`).join('')}</ul>` : '<p>Tus reflexiones aparecerán aquí cuando registres tu día.</p>'}

@@ -1,6 +1,6 @@
 // Prueba de extremo a extremo en Chrome real, sin dependencias (protocolo DevTools).
 // Cada escenario usa un contexto aislado (almacenamiento propio); corren de dos en dos.
-// Uso: node pruebas/navegador.mjs [carpeta-de-capturas]  (SOLO=texto filtra escenarios; MEDIR=1 mide el arranque)
+// Uso: node pruebas/navegador.mjs [carpeta-de-capturas]  (SOLO=texto|otro filtra escenarios; MEDIR=1 mide el arranque)
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -20,7 +20,7 @@ const pausa = (ms) => new Promise((r) => { setTimeout(r, ms); });
 
 const servidor = spawn(process.execPath, [join(RAIZ, 'servidor.mjs')], { env: { ...process.env, PUERTO }, stdio: ['ignore', 'pipe', 'inherit'] });
 await new Promise((ok, mal) => { servidor.stdout.once('data', ok); servidor.once('exit', () => mal(new Error('El servidor no arrancó'))); });
-const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${join(temporal, 'perfil')}`, '--no-first-run', '--disable-extensions', '--autoplay-policy=no-user-gesture-required', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${join(temporal, 'perfil')}`, '--no-first-run', '--disable-extensions', '--autoplay-policy=no-user-gesture-required', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
 const ws = new WebSocket(await new Promise((ok, mal) => {
   let t = '';
   chrome.stderr.on('data', (d) => { t += d; const m = t.match(/ws:\/\/\S+/); if (m) ok(m[0]); });
@@ -63,6 +63,8 @@ async function abrir(nombre, { ancho = 390, alto = 844 } = {}) {
         await pausa(40);
       }
     },
+    // Instalar guarda toda la app: con la laptop cargada puede tardar más que cualquier otra espera.
+    trabajador: () => p.hasta('navigator.serviceWorker.getRegistration().then((r) => r?.active?.state === "activated")', 45000),
     async cargar(ruta = '') { await c('Page.navigate', { url: 'about:blank' }); await c('Page.navigate', { url: URL_APP + ruta }); await p.hasta('!!document.querySelector("#vista")?.dataset.listo'); },
     clic: (sel) => p.js(`(()=>{const e=document.querySelector(${JSON.stringify(sel)}); if(!e) throw new Error('No existe ' + ${JSON.stringify(sel)}); if(e.disabled) throw new Error('Deshabilitado ' + ${JSON.stringify(sel)}); if(e.click) e.click(); else e.dispatchEvent(new MouseEvent('click',{bubbles:true}));})()`),
     poner: (sel, v) => p.js(`(()=>{const e=document.querySelector(${JSON.stringify(sel)}); e.value=${JSON.stringify(String(v))}; e.dispatchEvent(new Event('input',{bubbles:true})); e.dispatchEvent(new Event('change',{bubbles:true}));})()`),
@@ -320,6 +322,164 @@ const escenarios = {
     e = await p.guardado();
     assert.equal(xp(e), antes); assert.equal(e.habitos.length, 4); assert.equal(e.perfil.objetivoOtro, 'Correr 10 km <b>');
   },
+  async 'permisos, notificaciones, cámara y fotos'(p) {
+    await cdp('Browser.grantPermissions', { permissions: ['notifications'], browserContextId: p.browserContextId });
+    await p.entrar('#perfil');
+    assert.match(await p.texto('#version'), /v3\.1\.0/);
+    assert.match(readFileSync(join(RAIZ, 'sw.js'), 'utf8'), /'kyzen-3\.1\.0'/);
+    await p.trabajador();
+    // Con el permiso concedido, el interruptor apaga y enciende de verdad.
+    const encendido = (a) => p.js(`document.querySelector('[data-accion="${a}"]').getAttribute('aria-checked')`);
+    assert.equal(await encendido('permiso-avisos'), 'true');
+    await p.clic('[data-accion="permiso-avisos"]');
+    assert.equal(await encendido('permiso-avisos'), 'false');
+    assert.ok(!(await p.js('!!document.querySelector("[data-accion=probar-aviso]")')));
+    await p.clic('[data-accion="permiso-avisos"]');
+    await p.hasta('!!document.querySelector("[data-accion=probar-aviso]")');
+    await p.clic('[data-accion="probar-aviso"]');
+    const avisos = 'navigator.serviceWorker.ready.then(r=>r.getNotifications()).then(l=>l.map(n=>n.tag+"|"+n.title))';
+    await p.hasta(`${avisos}.then(l=>l.includes("prueba|KYZEN"))`);
+    assert.equal(await encendido('permiso-camara'), 'false');
+    await p.clic('[data-accion="permiso-camara"]');
+    await p.hasta('document.querySelector("[data-accion=permiso-camara]").getAttribute("aria-checked")==="true"');
+    await p.js('document.querySelector("#permisos").scrollIntoView({block:"center"})');
+    await p.captura('permisos');
+    const disparar = async () => { await p.hasta('document.querySelector("[data-accion=disparar]")?.disabled===false'); await p.clic('[data-accion="disparar"]'); await p.hasta('!document.querySelector("#hoja").open'); };
+    const visible = (sel) => p.hasta(`(()=>{const i=document.querySelector('${sel}'); return !!i && i.complete && i.naturalWidth>0;})()`);
+    await p.clic('[data-accion="foto-perfil"]');
+    await p.hasta('document.querySelector("[data-accion=disparar]")?.disabled===false');
+    await p.captura('camara');
+    await disparar();
+    await visible('.retrato img');
+    // Al cerrar sin tomar foto, la cámara se apaga.
+    await p.clic('[data-accion="foto-perfil"]');
+    await p.hasta('!!document.querySelector("#camara")?.srcObject');
+    await p.js('window.pista=document.querySelector("#camara").srcObject.getTracks()[0]');
+    await p.clic('[data-accion="cerrar-hoja"]');
+    await p.hasta('window.pista.readyState==="ended"');
+    // Plato: foto en vivo y registro con texto
+    await p.ir('fitness');
+    await p.clic('[data-accion="pestana"][data-valor="nutricion"]');
+    await p.clic('[data-accion="foto-plato"]'); await disparar();
+    assert.match(await p.texto(), /no reconoce la imagen por sí sola/);
+    await p.poner('#n-texto', '2 huevos y 3 tortillas'); await p.enviar('analizar');
+    await p.captura('plato');
+    await p.clic('[data-accion="registrar-analisis"]');
+    await visible('.mini img');
+    let e = await p.guardado();
+    assert.ok(Object.values(e.dias)[0].comidas[0].foto && e.perfil.foto);
+    // Avance: desde la galería, reducida a 1280 px y sin metadatos
+    await p.ir('progreso');
+    await p.clic('[data-accion="foto-avance"]');
+    await p.js(`(async()=>{const c=Object.assign(document.createElement('canvas'),{width:3000,height:2000}); c.getContext('2d').fillRect(0,0,3000,2000); const b=await new Promise(o=>c.toBlob(o,'image/png')); const t=new DataTransfer(); t.items.add(new File([b],'a.png',{type:'image/png'})); const i=document.querySelector('#foto-galeria'); i.files=t.files; i.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+    await visible('#avances img');
+    assert.equal(await p.js('document.querySelector("#avances img").naturalWidth'), 1280);
+    await p.cargar('#progreso');
+    await visible('#avances img');
+    await p.clic('[data-accion="ver-foto"]'); await visible('#hoja img');
+    await p.clic('[data-accion="borrar-foto"]'); await p.clic('[data-accion="confirmar-foto"]');
+    await p.hasta('!document.querySelector("#avances img")');
+    assert.ok(!JSON.stringify(await p.guardado()).includes('blob'), 'las fotos no viven en el estado');
+  },
+  async 'apuntes, avisos reales, cápsula, enfoque, reto y metas'(p) {
+    await cdp('Browser.grantPermissions', { permissions: ['notifications'], browserContextId: p.browserContextId });
+    const bajadas = join(temporal, 'ics'); mkdirSync(bajadas);
+    await cdp('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: bajadas, browserContextId: p.browserContextId });
+    const adelantar = (ms) => p.js(`(()=>{const D=Date; const r=D.now.bind(D); const m=${ms}; window.Date=class extends D{constructor(...a){if(a.length)super(...a); else super(r()+m);} static now(){return r()+m;}};})()`);
+    await p.entrar();
+    await p.trabajador();
+    // Reto
+    await p.clic('[data-accion="revelar-reto"]');
+    await p.js('document.querySelector("#reto").scrollIntoView({block:"center"})'); await p.captura('reto');
+    const reto = await p.texto('#reto h3');
+    await p.cargar();
+    assert.equal(await p.texto('#reto h3'), reto, 'el reto no cambia al recargar');
+    await p.clic('[data-accion="cumplir-reto"]');
+    assert.equal(xp(await p.guardado()), 50);
+    // Apuntes
+    await p.clic('#acceso-apuntes [data-accion="ir"]');
+    await p.hasta('!!document.querySelector("#ap-texto")');
+    await p.poner('#ap-texto', 'Repasar matemáticas <img src=x onerror=alert(1)>'); await p.poner('#ap-etiqueta', 'estudio'); await p.enviar('apunte');
+    await p.poner('#ap-texto', 'Comprar huevo'); await p.enviar('apunte');
+    assert.equal(xp(await p.guardado()), 60, 'solo el primer apunte del día suma');
+    await p.poner('#ap-buscar', 'MATEMATICAS');
+    assert.equal(await p.js('document.querySelectorAll("#lista-apuntes [data-accion=editar-apunte]").length'), 1);
+    assert.equal(await p.js('document.querySelectorAll("#lista-apuntes img").length'), 0, 'el texto se escapa');
+    await p.captura('apuntes');
+    await p.clic('[data-accion="editar-apunte"]');
+    await p.poner('#hoja textarea', 'Repasar álgebra'); await p.enviar('editar-apunte');
+    assert.ok((await p.guardado()).apuntes.some((a) => a.texto === 'Repasar álgebra'));
+    // Cápsula
+    await p.clic('[data-accion="ap-pestana"][data-valor="capsulas"]');
+    await p.poner('#cap-texto', 'SECRETO DEL FUTURO'); await p.clic('[name="dias"][value="30"]'); await p.enviar('capsula');
+    assert.doesNotMatch(await p.js('document.body.innerHTML'), /SECRETO DEL FUTURO/, 'sellada: no aparece en la página');
+    assert.ok(!(await p.js('!!document.querySelector("[data-accion=abrir-capsula]")')));
+    await p.captura('capsula');
+    // Recordatorio exacto con notificación real; el reloj se adelanta en vez de esperar
+    await p.clic('[data-accion="ap-pestana"][data-valor="recordatorios"]');
+    const hora = await p.js('(()=>{const d=new Date(Date.now()+120000); return [d.getHours(),d.getMinutes()].map(n=>String(n).padStart(2,"0")).join(":")})()');
+    await p.poner('#r-titulo', 'Estudiar, ya'); await p.poner('#r-hora', hora); await p.poner('#r-etiqueta', 'estudio'); await p.poner('#r-repetir', 'diario'); await p.enviar('propio');
+    await p.captura('recordatorio-propio');
+    await p.clic('[data-accion="al-calendario"]');
+    let ics; for (let i = 0; i < 100 && !ics; i++) { ics = readdirSync(bajadas).find((f) => f.endsWith('.ics')); await pausa(50); }
+    assert.match(readFileSync(join(bajadas, ics), 'utf8'), /BEGIN:VALARM[\s\S]*END:VCALENDAR/);
+    await adelantar(125000);
+    await p.js('document.dispatchEvent(new Event("visibilitychange"))');
+    await p.hasta('navigator.serviceWorker.ready.then(r=>r.getNotifications()).then(l=>l.some(n=>n.title.includes("Estudiar, ya")))');
+    await p.ir('inicio');
+    assert.match(await p.texto('#recordatorios'), /Estudiar, ya/);
+    // Cápsula 31 días después
+    await p.cargar('#apuntes'); await adelantar(31 * 864e5);
+    await p.clic('[data-accion="ap-pestana"][data-valor="capsulas"]');
+    await p.clic('[data-accion="abrir-capsula"]');
+    assert.match(await p.texto('#hoja'), /SECRETO DEL FUTURO/);
+    // Enfoque: sonido, bloqueo de otros relojes, recarga y XP
+    await p.cargar('#habitos');
+    const antes = xp(await p.guardado());
+    await p.clic('[data-accion="batalla-minutos"][data-valor="45"]');
+    await p.clic('[data-accion="batallar"]');
+    assert.equal(await p.js('import("./js/ambiente.js").then(m=>new Promise(o=>setTimeout(()=>o(m.ambienteSonando()),300)))'), true, 'suena la lluvia');
+    assert.match(await p.texto('#descanso .numero'), /^4[45]:/);
+    await p.js('document.querySelector("#enfoque").scrollIntoView({block:"center"})'); await p.captura('enfoque');
+    await p.clic('[data-accion="pausa"]');
+    assert.match(await p.texto('#descanso'), /Enfoque/, 'otro cronómetro no lo interrumpe');
+    await p.cargar('#habitos');
+    assert.match(await p.texto('#enfoque'), /En batalla/, 'sobrevive a una recarga');
+    await adelantar(45 * 60000 + 1000);
+    await p.hasta('document.querySelector("#descanso").classList.contains("fin")');
+    let e = await p.guardado();
+    assert.equal(xp(e), antes + 25);
+    assert.equal(Math.max(...Object.values(e.dias).map((d) => d.enfoque ?? 0)), 45);
+    await p.cargar('#habitos');
+    await p.clic('[data-accion="batallar"]'); await p.clic('[data-accion="rendirse"]');
+    assert.equal(xp(await p.guardado()), antes + 25, 'rendirse no suma');
+    assert.equal(await p.js('document.querySelector("#descanso").hidden'), true);
+    // Metas
+    await p.ir('progreso');
+    for (const t of ['Correr 5 km', 'Ahorrar', 'Leer 3 libros']) { await p.clic('[data-accion="nueva-meta"]'); await p.poner('#m-titulo', t); await p.poner('#m-hitos', 'Uno\nDos\nTres'); await p.enviar('meta'); }
+    assert.ok(!(await p.js('!!document.querySelector("[data-accion=nueva-meta]")')), 'máximo tres');
+    await p.clic('[data-accion="hito"]');
+    assert.match(await p.texto('.meta'), /33%/);
+    await p.js('document.querySelector("#metas").scrollIntoView({block:"start"})'); await p.captura('metas');
+    // Rutina rápida guiada completa
+    await p.ir('fitness');
+    for (const t of ['hiit', 'core', 'movilidad']) { await p.clic(`[data-accion="rapida-tipo"][data-valor="${t}"]`); assert.ok(await p.js('document.querySelectorAll("[data-accion=rapida]").length') >= 5); }
+    await p.js('document.querySelector("#rapidas").scrollIntoView({block:"center"})'); await p.captura('rapidas');
+    await p.clic('[data-accion="rapida"]'); await p.captura('rapida');
+    const previo = xp(await p.guardado());
+    await p.clic('[data-accion="empezar-rapida"]');
+    await p.js('(()=>{const r=Date.now; let m=0; Date.now=()=>r()+(m+=20000);})()');
+    await p.hasta('/completada/.test(document.querySelector("#toast").textContent)');
+    assert.equal(xp(await p.guardado()), previo + 20);
+    // Momentos nuevos de recetas
+    await p.cargar('#fitness');
+    await p.clic('[data-accion="pestana"][data-valor="nutricion"]');
+    for (const m of ['preentreno', 'escuela']) { await p.clic(`[data-accion="momento"][data-valor="${m}"]`); assert.ok(await p.js('document.querySelectorAll("[data-accion=receta]").length') >= 10, m); }
+    await p.js('document.querySelector("[data-accion=momento]").scrollIntoView({block:"center"})'); await p.captura('recetas');
+    await p.clic('[data-accion="receta"]'); await p.clic('[data-accion="comer-receta"]');
+    e = await p.guardado();
+    assert.equal(Object.values(e.dias).flatMap((d) => d.comidas ?? []).at(-1).momento, 'comida');
+  },
   async 'invitado que crea cuenta y conserva su avance'(p) {
     await p.cargar();
     await p.clic('[data-accion="invitado"]');
@@ -548,12 +708,14 @@ const escenarios = {
         if (ancho >= 820) await p.captura(`${r}-${ancho}`);
       }
       for (const t of ['ejercicios', 'records', 'nutricion', 'entrenar']) { await p.clic(`[data-accion="pestana"][data-valor="${t}"]`); await p.sinDesborde(`${t} a ${ancho}px`); }
+      await p.js('location.hash="apuntes"'); await p.hasta('!!document.querySelector("#ap-texto")');
+      for (const t of ['recordatorios', 'capsulas', 'apuntes']) { await p.clic(`[data-accion="ap-pestana"][data-valor="${t}"]`); await p.sinDesborde(`apuntes/${t} a ${ancho}px`); }
     }
   },
   async 'instalable y sin internet'(p) {
     await p.entrar();
     // Una página abierta justo durante la instalación puede no quedar controlada; la siguiente apertura sí debe estarlo.
-    await p.hasta('navigator.serviceWorker.ready.then((r) => r.active?.state === "activated")');
+    await p.trabajador();
     await p.cargar();
     await p.hasta('navigator.serviceWorker.controller !== null').catch(async (e) => {
       const estado = await p.js(`(async()=>{const r=await navigator.serviceWorker.getRegistration(); const c=await caches.keys(); return JSON.stringify({instalando:r?.installing?.state,espera:r?.waiting?.state,activo:r?.active?.state,caches:c,archivos:c[0]?(await (await caches.open(c[0])).keys()).length:0})})()`);
@@ -583,7 +745,7 @@ if (process.env.MEDIR) {
 let fallos = 0;
 try {
   // Dos a la vez: más saturan una laptop de 2 núcleos y provocan falsos fallos.
-  const cola = Object.entries(escenarios).filter(([n]) => !process.env.SOLO || n.includes(process.env.SOLO));
+  const cola = Object.entries(escenarios).filter(([n]) => !process.env.SOLO || process.env.SOLO.split('|').some((t) => n.includes(t)));
   const correr = async ([nombre, prueba]) => {
     const inicio = Date.now();
     let p;

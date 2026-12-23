@@ -3,7 +3,7 @@ import { claveFecha } from './logica/fechas.js';
 import { recordatoriosPorHorario, TIPOS } from './logica/recordatorios.js';
 
 const CLAVE = 'kyzen';
-export const VERSION_ESTADO = 3;
+export const VERSION_ESTADO = 4;
 
 export const HABITOS = [
   { id: 'biblia', nombre: 'Tiempo espiritual / Leer Biblia', icono: '📖', xp: 40, pilar: 'espiritual' },
@@ -29,15 +29,19 @@ const RESTRICCIONES = ['vegetariana', 'sin-lacteos', 'sin-gluten', 'sin-cacahuat
 export const estadoInicial = () => ({
   version: VERSION_ESTADO,
   modificado: 0,
-  perfil: { nombre: 'Invitado', peso: null, estatura: null, edad: null, sexo: 'h', complexion: 'media', objetivo: 'disciplina', entorno: 'ambos', diasSemana: 3, actividad: 'moderada', metaAgua: 8,
+  perfil: { nombre: 'Invitado', peso: null, estatura: null, edad: null, sexo: 'h', complexion: 'media', objetivo: 'disciplina', entorno: 'ambos', diasSemana: 3, foto: null, actividad: 'moderada', metaAgua: 8,
     horario: 'tarde', restricciones: [], ...Object.fromEntries(TEXTOS_OTRO.map((k) => [k, ''])) },
   alimentacion: { gustos: [], gustosOtro: '', evita: '', despensa: [], despensaOtro: '', presupuesto: 'medio', presupuestoOtro: '' },
   bienvenida: { completada: false, paso: 1 },
   recordatorios: recordatoriosPorHorario('tarde'),
-  ajustes: { tema: null, sonido: true, creador: false, geminiKey: '', geminiModelo: 'gemini-2.5-flash' },
+  ajustes: { tema: null, sonido: true, creador: false, notificaciones: true, camara: false, ambiente: 'lluvia', geminiKey: '', geminiModelo: 'gemini-2.5-flash' },
   habitos: structuredClone(HABITOS.filter((h) => ['entrenar', 'agua'].includes(h.id))), // punto de partida; se eligen en la bienvenida
   suplementos: structuredClone(SUPLEMENTOS),
   entrenos: [],
+  propios: [],
+  apuntes: [],
+  capsulas: [],
+  metas: [],
   dias: {},
 });
 
@@ -51,7 +55,9 @@ const numero = (v, min, max, porDefecto = null) => {
 const opcion = (v, validas, porDefecto) => (validas.includes(v) ? v : porDefecto);
 // RegExp.test convierte undefined en "undefined": solo se aceptan textos reales.
 const ID = { test: (v) => typeof v === 'string' && /^[\w-]{1,60}$/.test(v) };
-const FECHA = /^\d{4}-\d{2}-\d{2}$/;
+const FECHA = { test: (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) };
+const HORA = { test: (v) => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v) };
+const ETIQUETAS_ID = ['gym', 'comida', 'agua', 'estudio', 'personal'];
 const lista = (v) => (Array.isArray(v) ? v.filter(esObjeto) : []);
 const mapa = (v, valido) => Object.fromEntries(Object.entries(esObjeto(v) ? v : {}).filter(([k, x]) => ID.test(k) && valido(x)));
 
@@ -86,15 +92,17 @@ export function normalizar(crudo) {
       },
       comidas: lista(d.comidas).map((x) => ({
         id: ID.test(x.id) ? x.id : nuevoId(), nombre: texto(x.nombre, 120), kcal: numero(x.kcal, 0, 9999, 0),
-        proteina: numero(x.proteina, 0, 999, 0), momento: opcion(x.momento, ['desayuno', 'comida', 'cena', 'snack'], 'comida'),
+        proteina: numero(x.proteina, 0, 999, 0), momento: opcion(x.momento, ['desayuno', 'comida', 'cena', 'snack'], 'comida'), foto: ID.test(x.foto) ? x.foto : null,
       })),
       agua: numero(d.agua, 0, 40, 0),
       suplementos: mapa(d.suplementos, (v) => v === true),
       sueno: numero(d.sueno, 0, 24),
       energia: opcion(d.energia, ['supervivencia', 'normal', 'guerra'], null),
+      reto: esObjeto(d.reto) && ID.test(d.reto.id) ? { id: d.reto.id, hecho: d.reto.hecho === true } : null,
+      enfoque: numero(d.enfoque, 0, 1440, 0),
       descarga: d.descarga === true,
       pausas: numero(d.pausas, 0, 99, 0),
-      avisos: Object.fromEntries(Object.entries(esObjeto(d.avisos) ? d.avisos : {}).filter(([k, v]) => /^[a-z]+@\d\d:\d\d$/.test(k) && v === true)),
+      avisos: Object.fromEntries(Object.entries(esObjeto(d.avisos) ? d.avisos : {}).filter(([k, v]) => /^((p:[\w-]{1,60}|[a-z]+)@\d\d:\d\d|capsula:[\w-]{1,60})$/.test(k) && v === true)),
     };
   }
   return {
@@ -104,7 +112,7 @@ export function normalizar(crudo) {
       nombre: texto(p.nombre, 40).trim() || 'Invitado', peso: numero(p.peso, 25, 350), estatura: numero(p.estatura, 100, 250), edad: numero(p.edad, 10, 110),
       sexo: opcion(p.sexo, ['h', 'm', 'otro'], 'h'), objetivo: opcion(p.objetivo, ['volumen', 'definicion', 'mantenimiento', 'disciplina', 'otro'], 'mantenimiento'),
       complexion: opcion(p.complexion, ['delgada', 'media', 'robusta', 'otro'], 'media'), entorno: opcion(p.entorno, ['casa', 'gym', 'ambos', 'otro'], 'ambos'), diasSemana: Math.round(numero(p.diasSemana, 1, 7, 3)),
-      actividad: opcion(p.actividad, ['ligera', 'moderada', 'alta'], 'moderada'), metaAgua: numero(p.metaAgua, 1, 20, 8),
+      actividad: opcion(p.actividad, ['ligera', 'moderada', 'alta'], 'moderada'), metaAgua: numero(p.metaAgua, 1, 20, 8), foto: ID.test(p.foto) ? p.foto : null,
       horario: opcion(p.horario, ['manana', 'tarde', 'noche', 'otro'], 'tarde'), restricciones: ids(p.restricciones).filter((x) => RESTRICCIONES.includes(x)),
       ...Object.fromEntries(TEXTOS_OTRO.map((k) => [k, texto(p[k])])),
     },
@@ -126,7 +134,8 @@ export function normalizar(crudo) {
     ajustes: {
       creador: v1 || a.creador === true,
       tema: opcion(a.tema, ['inicio', 'disciplina', 'profesional', 'crecimiento', 'imparable', 'elite'], null),
-      sonido: a.sonido !== false, geminiKey: texto(a.geminiKey, 200),
+      sonido: a.sonido !== false, notificaciones: a.notificaciones !== false, camara: a.camara === true,
+      ambiente: opcion(a.ambiente, ['lluvia', 'blanco', 'silencio'], 'lluvia'), geminiKey: texto(a.geminiKey, 200),
       geminiModelo: typeof a.geminiModelo === 'string' && /^[\w.-]{3,60}$/.test(a.geminiModelo) ? a.geminiModelo : base.ajustes.geminiModelo,
     },
     habitos: Array.isArray(crudo.habitos)
@@ -140,6 +149,18 @@ export function normalizar(crudo) {
       series: lista(e.series).filter((s) => ID.test(s.ejercicioId)).map((s) => ({
         ejercicioId: s.ejercicioId, reps: numero(s.reps, 1, 1000, 1), peso: numero(s.peso, 0, 1000, 0), rpe: numero(s.rpe, 1, 10, 8),
       })),
+    })),
+    propios: lista(crudo.propios).filter((x) => FECHA.test(x.fecha) && HORA.test(x.hora) && texto(x.titulo).trim()).map((x) => ({
+      id: ID.test(x.id) ? x.id : nuevoId(), titulo: texto(x.titulo, 80), etiqueta: opcion(x.etiqueta, ETIQUETAS_ID, 'personal'), fecha: x.fecha, hora: x.hora,
+      repetir: opcion(x.repetir, ['no', 'diario', 'laborables', 'semanal'], 'no'), activo: x.activo !== false,
+    })),
+    apuntes: lista(crudo.apuntes).filter((x) => texto(x.texto).trim()).map((x) => ({
+      id: ID.test(x.id) ? x.id : nuevoId(), texto: texto(x.texto, 5000), etiqueta: opcion(x.etiqueta, ETIQUETAS_ID, 'personal'), creado: numero(x.creado, 0, 8e15, 0), editado: numero(x.editado, 0, 8e15, 0),
+    })),
+    capsulas: lista(crudo.capsulas).filter((x) => FECHA.test(x.creada) && FECHA.test(x.abre)).map((x) => ({ id: ID.test(x.id) ? x.id : nuevoId(), texto: texto(x.texto, 5000), creada: x.creada, abre: x.abre, abierta: x.abierta === true })),
+    metas: lista(crudo.metas).filter((x) => FECHA.test(x.inicio) && FECHA.test(x.fin)).slice(0, 3).map((x) => ({
+      id: ID.test(x.id) ? x.id : nuevoId(), titulo: texto(x.titulo, 80), inicio: x.inicio, fin: x.fin,
+      hitos: lista(x.hitos).slice(0, 100).map((h) => ({ id: ID.test(h.id) ? h.id : nuevoId(), texto: texto(h.texto, 120), hecho: h.hecho === true })),
     })),
     dias,
   };
@@ -264,8 +285,10 @@ export const nuevoId = () => Date.now().toString(36) + Math.random().toString(36
 
 /** Devuelve el día (creándolo si falta) con todos sus campos. */
 export function dia(fecha = claveFecha()) {
-  const vacio = { xp: {}, habitos: {}, checkin: null, comidas: [], agua: 0, suplementos: {}, sueno: null, descarga: false, energia: null, pausas: 0, avisos: {} };
-  return (estado.dias[fecha] = Object.assign(vacio, estado.dias[fecha]));
+  const vacio = { xp: {}, habitos: {}, checkin: null, comidas: [], agua: 0, suplementos: {}, sueno: null, descarga: false, energia: null, reto: null, enfoque: 0, pausas: 0, avisos: {} };
+  // Se completa el mismo objeto: devolver una copia haría perder cambios entre dos llamadas seguidas.
+  const d = (estado.dias[fecha] ??= {});
+  return Object.assign(d, { ...vacio, ...d });
 }
 
 /** Suma XP una sola vez por clave y día. Devuelve lo ganado realmente. */

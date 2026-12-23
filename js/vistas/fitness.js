@@ -4,6 +4,7 @@ import { claveFecha, semanaDe } from '../logica/fechas.js';
 import { ejerciciosDe, reemplazos, generarRutina, rutinaMinima, ultimoRegistro, sugerencia, calcularPRs } from '../logica/entrenos.js';
 import { vistas, acciones, envios, cambios, cabecera, pintar, cambiar, marcarHabito, iniciarReloj, abierta, candado, protegida } from '../nucleo.js';
 import { $, esc, num, segmentos, opciones, abrirHoja, cerrarHoja, toast, fechaCorta } from '../ui.js';
+import { tarjetaRapidas } from './rapidas.js';
 import { renderNutricion } from './nutricion.js';
 
 const EQUIPO = { gym: 'Gimnasio', mancuernas: 'Mancuernas', corporal: 'Peso corporal' };
@@ -94,6 +95,7 @@ function renderEntrenar() {
       <label>RPE (esfuerzo)<select id="s-rpe" name="rpe">${opciones([[6, '6 · fácil'], [7, '7 · quedan 3'], [8, '8 · quedan 2'], [9, '9 · queda 1'], [10, '10 · al límite']], ultima?.rpe ?? 8)}</select></label></div>
       <button class="boton principal">Guardar serie y descansar</button></form>
   </section>
+  ${tarjetaRapidas()}
   <section class="tarjeta"><h2>Cronómetro de descanso</h2>
     ${segmentos('descanso', [[60, '60 s'], [90, '90 s'], [120, '120 s'], [180, '180 s']], ui.descanso)}
     <button class="boton" data-accion="descansar">Iniciar descanso de ${ui.descanso} s</button></section>

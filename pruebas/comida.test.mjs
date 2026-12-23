@@ -124,14 +124,14 @@ test('Respeta la despensa, reporta descartes y ofrece variantes', () => {
     const plato = crear(nombre,{});
     assert.match(plato.pasos.join(' '), /bien cocid|cuaje por completo/);
   }
-  for (const momento of ['desayuno','comida','cena','snack']) {
+  for (const momento of ['desayuno','comida','cena','snack','escuela','preentreno']) {
     const mixto = crear('atún, plátano y miel',{}, {momento});
     assert.ok(mixto.usa.every(i => i.nombre !== 'Atún'));
     assert.doesNotMatch(mixto.pasos.join(' '), /atún/i);
   }
 });
 
-test('Pares y ternas con todos los ingredientes, cuatro momentos, restricciones y variantes', () => {
+test('Pares y ternas con todos los ingredientes, seis momentos, restricciones y variantes', () => {
   const perfiles = [
     [estado(), /xxyyzz/],
     [estado('res, huevos, puerco',['sin-mariscos','sin-lacteos']), /\bres\b|huevo|cerdo|jamón|camarón|queso|leche|yogur|requesón/i],
@@ -141,8 +141,8 @@ test('Pares y ternas con todos los ingredientes, cuatro momentos, restricciones 
   const fallos = [];
   let n = 0;
   for (let a=0; a<I.length; a++) for (let b=a+1; b<I.length; b++) {
-    for (let k=0;k<4;k++) {
-      const momento = ['desayuno','comida','cena','snack'][k];
+    for (let k=0;k<6;k++) {
+      const momento = ['desayuno','comida','cena','snack','escuela','preentreno'][k];
       const [e,patron] = perfiles[(a+b+k)%4];
       const piezas = [I[a],I[b]];
       if ((a+k)%2) piezas.push(I[(a*7+b*3+k)%I.length]);
