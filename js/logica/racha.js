@@ -8,8 +8,10 @@ export function calcularRacha(dias, hoy = claveFecha()) {
   for (const fecha of Object.keys(dias ?? {}).sort()) {
     if (fecha > hoy) break;
     const dia = dias[fecha];
-    if (dia?.descarga !== true && xpDelDia(dia) <= 0) continue;
-    actual = anterior === sumarDias(fecha, -1) ? actual + 1 : 1;
+    const activo = dia?.descarga === true || xpDelDia(dia) > 0;
+    if (!activo && dia?.escudo !== true) continue;
+    if (anterior !== sumarDias(fecha, -1)) actual = 0;
+    if (activo) actual++;
     mejor = Math.max(mejor, actual);
     anterior = fecha;
   }

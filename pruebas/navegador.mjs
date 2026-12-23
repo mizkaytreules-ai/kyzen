@@ -138,28 +138,21 @@ const escenarios = {
     // Candados del nivel 1
     await p.ir('fitness');
     assert.equal(await p.js('document.querySelector("[data-accion=entorno][data-valor=casa]").getAttribute("aria-pressed")'), 'true', 'el entorno viene del cuestionario');
-    await p.clic('[data-accion="pestana"][data-valor="records"]');
-    assert.match(await plano(), /Se abre en el nivel 8/);
+    await p.clic('[data-accion="reemplazar"]');
+    assert.match(await p.texto('#hoja'), /nivel 5.*KYZEN PRO/s);
     await p.captura('candado');
-    await p.clic('[data-accion="pestana"][data-valor="ejercicios"]');
-    await p.clic('#lista-ejercicios [data-accion="reemplazar"]');
-    assert.match(await p.texto('#hoja'), /nivel 5/);
+    await p.clic('[data-accion="cerrar-hoja"]');
+    await p.clic('[data-accion="pestana"][data-valor="tecnica"]');
     await p.clic('#lista-ejercicios [data-accion="ficha"]');
     assert.match(await p.texto('#hoja'), /Lo esencial.*nivel 3/s);
     await p.clic('[data-accion="cerrar-hoja"]');
     await p.ir('perfil');
     await p.clic('[data-accion="tema"][data-valor="elite"]');
     assert.equal(await p.js('document.documentElement.dataset.tema'), 'inicio', 'tema superior bloqueado');
-    assert.ok(!(await p.js('!!document.querySelector("#g-key")')), 'Gemini bloqueado');
-    await p.clic('[data-accion="creador"]');
-    await p.clic('[data-accion="tema"][data-valor="elite"]');
-    assert.equal(await p.js('document.documentElement.dataset.tema'), 'elite', 'el Modo Creador abre todo');
-    assert.ok(await p.js('!!document.querySelector("#g-key")'));
-    await p.clic('[data-accion="creador"]');
-    assert.equal(await p.js('document.documentElement.dataset.tema'), 'inicio');
+    assert.ok(!(await p.js('!!document.querySelector("[data-accion=creador]")')), 'el Modo Creador no se ofrece a usuarios nuevos');
     // 5) Comida, snacks, recordatorios y ejercicio
     await p.ir('fitness');
-    await p.clic('[data-accion="pestana"][data-valor="nutricion"]');
+    await p.clic('[data-accion="pestana"][data-valor="comida"]');
     await p.poner('#n-texto', '2 huevos y 3 tortillas'); await p.enviar('analizar');
     assert.match(await plano(), /330 kcal/);
     await p.clic('[data-accion="registrar-analisis"]');
@@ -169,10 +162,15 @@ const escenarios = {
     await p.captura('snacks');
     await p.ir('inicio');
     await p.clic('[data-accion="recordatorios"]');
+    assert.deepEqual(await p.js('[...document.querySelectorAll("#hoja .sonido")].map(b=>b.dataset.valor+b.getAttribute("aria-pressed"))'), ['campanatrue', 'pulsofalse', 'silenciofalse']);
+    assert.ok(!(await p.js('!!document.querySelector("#hoja input")')), 'solo se elige el sonido');
+    await p.captura('sonidos');
+    await p.clic('#hoja [data-valor="pulso"]');
+    assert.equal((await p.guardado()).ajustes.sonidoAviso, 'pulso');
+    await p.clic('[data-accion="cerrar-hoja"]');
     const ahora = await p.js('(()=>{const d=new Date();return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")})()');
-    await p.poner('#hoja [name="agua-0"]', ahora);
-    await p.captura('recordatorios');
-    await p.enviar('recordatorios');
+    await p.js(`(()=>{const k='kyzen:'+JSON.parse(localStorage['kyzen-cuentas']).activa; const e=JSON.parse(localStorage[k]); e.recordatorios.agua.horas[0]='${ahora}'; e.modificado=Date.now()+1000; localStorage[k]=JSON.stringify(e);})()`);
+    await p.cargar();
     await p.hasta('!!document.querySelector("#recordatorios")');
     assert.match(await p.texto('#toast'), /agua|recordatorios/i, 'se anuncia el recordatorio');
     await p.captura('aviso');
@@ -180,7 +178,7 @@ const escenarios = {
     await p.clic(`[data-accion="descartar-aviso"][data-valor="${clave}"]`);
     assert.ok(!(await p.js(`!!document.querySelector('[data-accion="descartar-aviso"][data-valor="${clave}"]')`)), 'descartado');
     await p.ir('fitness');
-    await p.clic('[data-accion="pestana"][data-valor="entrenar"]');
+    await p.clic('[data-accion="pestana"][data-valor="bitacora"]');
     await p.poner('#s-peso', 10); await p.poner('#s-reps', 12); await p.enviar('serie');
     assert.match(await plano(), /Semana: 1\/4 días/);
     await p.ir('inicio');
@@ -261,24 +259,23 @@ const escenarios = {
     await p.clic('[data-accion="energia"][data-valor="supervivencia"]');
     assert.match(await plano(), /5 minutos: Tender la cama[\s\S]*\+10 XP/);
     await p.captura('supervivencia');
-    await p.clic('[data-accion="rutina-5"]');
-    await p.hasta('!!document.querySelector("[data-accion=hacer-minima]")');
-    await p.captura('rutina-5');
-    await p.clic('[data-accion="hacer-minima"]');
-    assert.equal(xp(await p.guardado()), 50, 'rutina mínima 30 + hábito mínimo 20');
+    await p.clic('.energia [data-accion="rapida"]');
+    await p.clic('#hoja [data-accion="cerrar-hoja"]');
+    await p.clic('[data-accion="habito-hoy"][data-valor="entrenar"]');
+    assert.equal(xp(await p.guardado()), 20, 'en Supervivencia el hábito mínimo vale la mitad');
     await p.ir('inicio');
     assert.match(await plano(), /racha de hoy ya está a salvo/);
     assert.match(await plano(), /🔥 1/);
     await p.clic('[data-accion="energia"][data-valor="guerra"]');
     for (const h of e.habitos.filter((x) => x.id !== 'entrenar')) await p.clic(`[data-accion="habito-hoy"][data-valor="${h.id}"]`);
-    assert.equal(xp(await p.guardado()), 50 + 20 + 20 + 20 + 30, 'bono por completar todo en Modo Guerra');
+    assert.equal(xp(await p.guardado()), 20 + 20 + 20 + 20 + 30, 'bono por completar todo en Modo Guerra');
     await p.captura('guerra');
     await p.clic('[data-accion="habito-hoy"][data-valor="agua"]');
-    assert.equal(xp(await p.guardado()), 90, 'el bono se retira si deja de cumplirse');
+    assert.equal(xp(await p.guardado()), 60, 'el bono se retira si deja de cumplirse');
     // B) Con lo que tengo en casa y recetas según gustos
     await p.js('document.querySelector("#hoja").open && document.querySelector("#hoja").close()');
     await p.ir('fitness');
-    await p.clic('[data-accion="pestana"][data-valor="nutricion"]');
+    await p.clic('[data-accion="pestana"][data-valor="comida"]');
     for (const m of ['desayuno', 'comida', 'cena', 'snack']) {
       await p.clic(`[data-accion="momento"][data-valor="${m}"]`);
       for (const id of await p.js('[...document.querySelectorAll("[data-accion=receta]")].map(x=>x.dataset.valor)')) {
@@ -325,8 +322,8 @@ const escenarios = {
   async 'permisos, notificaciones, cámara y fotos'(p) {
     await cdp('Browser.grantPermissions', { permissions: ['notifications'], browserContextId: p.browserContextId });
     await p.entrar('#perfil');
-    assert.match(await p.texto('#version'), /v3\.2\.2/);
-    assert.match(readFileSync(join(RAIZ, 'sw.js'), 'utf8'), /'kyzen-3\.2\.2'/);
+    assert.match(await p.texto('#version'), /v4\.0\.0/);
+    assert.match(readFileSync(join(RAIZ, 'sw.js'), 'utf8'), /'kyzen-4\.0\.0'/);
     await p.trabajador();
     // Con el permiso concedido, el interruptor apaga y enciende de verdad.
     const encendido = (a) => p.js(`document.querySelector('[data-accion="${a}"]').getAttribute('aria-checked')`);
@@ -359,10 +356,11 @@ const escenarios = {
     await p.hasta('window.pista.readyState==="ended"');
     // Plato: foto en vivo y registro con texto
     await p.ir('fitness');
-    await p.clic('[data-accion="pestana"][data-valor="nutricion"]');
+    await p.clic('[data-accion="pestana"][data-valor="comida"]');
     await p.clic('[data-accion="foto-plato"]'); await disparar();
-    assert.match(await p.texto(), /no reconoce la imagen por sí sola/);
-    await p.poner('#n-texto', '2 huevos y 3 tortillas'); await p.enviar('analizar');
+    assert.match(await p.texto(), /no adivina qué hay en ella/);
+    await p.clic('[data-accion="agregar-alimento"][data-valor="2 huevos"]'); await p.clic('[data-accion="agregar-alimento"][data-valor="3 tortillas"]');
+    assert.equal(await p.js('document.querySelector("#n-texto").value'), '2 huevos, 3 tortillas'); await p.enviar('analizar');
     await p.captura('plato');
     await p.clic('[data-accion="registrar-analisis"]');
     await visible('.mini img');
@@ -456,8 +454,9 @@ const escenarios = {
     assert.equal(await p.js('document.querySelector("#descanso").hidden'), true);
     // Metas
     await p.ir('progreso');
-    for (const t of ['Correr 5 km', 'Ahorrar', 'Leer 3 libros']) { await p.clic('[data-accion="nueva-meta"]'); await p.poner('#m-titulo', t); await p.poner('#m-hitos', 'Uno\nDos\nTres'); await p.enviar('meta'); }
-    assert.ok(!(await p.js('!!document.querySelector("[data-accion=nueva-meta]")')), 'máximo tres');
+    await p.clic('[data-accion="nueva-meta"]'); await p.poner('#m-titulo', 'Correr 5 km'); await p.poner('#m-hitos', 'Uno\nDos\nTres'); await p.enviar('meta');
+    await p.clic('[data-accion="nueva-meta"]');
+    assert.match(await p.texto('#hoja'), /1 meta a 90 días/, 'Gratis incluye una meta'); await p.clic('[data-accion="cerrar-hoja"]');
     await p.clic('[data-accion="hito"]');
     assert.match(await p.texto('.meta'), /33%/);
     await p.js('document.querySelector("#metas").scrollIntoView({block:"start"})'); await p.captura('metas');
@@ -473,7 +472,7 @@ const escenarios = {
     assert.equal(xp(await p.guardado()), previo + 20);
     // Momentos nuevos de recetas
     await p.cargar('#fitness');
-    await p.clic('[data-accion="pestana"][data-valor="nutricion"]');
+    await p.clic('[data-accion="pestana"][data-valor="comida"]');
     for (const m of ['preentreno', 'escuela']) { await p.clic(`[data-accion="momento"][data-valor="${m}"]`); assert.ok(await p.js('document.querySelectorAll("[data-accion=receta]").length') >= 10, m); }
     await p.js('document.querySelector("[data-accion=momento]").scrollIntoView({block:"center"})'); await p.captura('recetas');
     await p.clic('[data-accion="receta"]'); await p.clic('[data-accion="comer-receta"]');
@@ -549,10 +548,11 @@ const escenarios = {
     await p.clic('[data-accion="semana"][data-valor="-1"]');
     await p.clic('[data-accion="semana"][data-valor="1"]');
     await p.poner('#h-nombre', 'Dormir 8 horas'); await p.enviar('habito');
-    assert.equal((await p.guardado()).habitos.length, 7);
-    await p.js('document.querySelector("[aria-label=\'Quitar Dormir 8 horas\']").click()');
-    await p.clic('[data-accion="confirmar-quitar"]');
-    assert.equal((await p.guardado()).habitos.length, 6);
+    assert.match(await p.texto('#hoja'), /hasta 5 hábitos/); await p.clic('[data-accion="cerrar-hoja"]');
+    assert.equal((await p.guardado()).habitos.length, 6, 'los que ya tenía se conservan');
+    for (const id of ['bateria', 'proyectos']) { await p.clic(`[data-accion="quitar-habito"][data-valor="${id}"]`); await p.clic('[data-accion="confirmar-quitar"]'); }
+    await p.poner('#h-nombre', 'Dormir 8 horas'); await p.enviar('habito');
+    assert.equal((await p.guardado()).habitos.length, 5);
     await p.captura('habitos');
     // La pausa activa termina, suma y suena; se adelanta el reloj para no esperar 5 minutos.
     await p.clic('[data-accion="pausa"]');
@@ -560,65 +560,205 @@ const escenarios = {
     await p.hasta('document.querySelector("#descanso").classList.contains("fin")');
     assert.equal(Object.values((await p.guardado()).dias)[0].pausas, 1);
   },
-  async 'entrenamiento, cronómetro, récords y reemplazos'(p) {
+  async 'bitácora, marca a superar, historial y cronómetro'(p) {
     await p.entrar('#fitness');
-    for (const entorno of ['gym', 'casa']) {
-      await p.clic(`[data-accion="entorno"][data-valor="${entorno}"]`);
-      for (const min of [20, 40, 60]) {
-        await p.clic(`[data-accion="minutos"][data-valor="${min}"]`);
-        await p.clic('[data-accion="generar"]');
-        assert.ok(await p.js('document.querySelectorAll("[data-accion=elegir]").length') >= 2, `rutina ${entorno} ${min}`);
-      }
-    }
-    await p.captura('rutina');
-    await p.clic('[data-accion="reemplazar"][data-rutina]');
-    assert.equal(await p.js('document.querySelectorAll("#hoja [data-accion=usar-reemplazo]").length'), 3);
-    // Un reemplazo repetido avisa por encima de la hoja abierta.
-    await p.js('(()=>{const b=document.querySelector("#hoja [data-accion=usar-reemplazo]"); b.dataset.valor=b.dataset.por; b.click();})()');
-    assert.ok(await p.js('document.querySelector("#hoja").open && document.querySelector("#toast").matches(":popover-open")'), 'el aviso queda sobre la hoja');
+    await p.clic('[data-accion="entorno"][data-valor="gym"]');
+    await p.poner('#b-ejercicio', 'press-de-banca');
+    assert.match(await p.texto('#marca'), /Primera vez/);
+    await p.clic('[data-accion="reemplazar"]');
+    assert.equal(await p.js('document.querySelectorAll("#hoja [data-accion=elegir]").length'), 3);
     await p.clic('[data-accion="cerrar-hoja"]');
-    await p.poner('#s-peso', 20); await p.poner('#s-reps', 10); await p.enviar('serie');
-    await p.hasta('/^1:|^2:|^0:/.test(document.querySelector("#descanso .numero").textContent)');
-    await p.poner('#s-peso', 22.5); await p.enviar('serie');
-    assert.match(await p.texto('#toast'), /récord/i);
+    await p.poner('#s-peso', 0); await p.poner('#s-reps', 10); await p.enviar('serie');
+    assert.ok(await p.js('document.querySelector("#toast").classList.contains("error")'), 'pide los kilos');
+    await p.poner('#s-fecha', '2026-01-05'); await p.poner('#s-peso', 40); await p.poner('#s-series', 3); await p.poner('#s-reps', 10); await p.enviar('serie');
+    assert.ok(await p.js('document.querySelector("#descanso").hidden'), 'un registro pasado no inicia el descanso');
+    assert.match(await p.texto('#marca'), /Marca a superar.*40 kg × 10.*Última vez/s);
+    await p.poner('#s-peso', 45); await p.poner('#s-reps', 8); await p.enviar('serie');
+    await p.hasta('/^1:/.test(document.querySelector("#descanso .numero").textContent)');
     let e = await p.guardado();
-    assert.equal(e.entrenos[0].series.length, 2);
-    assert.equal(xp(e), 100, 'entreno 60 + hábito 40, una sola vez');
+    assert.deepEqual(e.entrenos.map((x) => x.series.length), [3, 1]);
+    assert.equal(xp(e), 200, 'cada día: entreno 60 + hábito 40, una sola vez');
+    assert.match(await p.texto('#historial'), /2 sesiones/);
+    assert.equal(await p.js('document.querySelectorAll(".grafica circle").length'), 2);
+    await p.clic('.grafica g[data-valor="0"]');
+    assert.match(await p.texto('#g-valor'), /53\.3 kg/, 'la gráfica da el dato de cada punto');
+    await p.js('document.querySelector("#historial").scrollIntoView({block:"center"})'); await p.captura('historial');
     for (const s of [60, 90, 120, 180]) {
       await p.clic(`[data-accion="descanso"][data-valor="${s}"]`);
       await p.clic('[data-accion="descansar"]');
       assert.equal(await p.texto('#descanso .numero'), `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`);
     }
-    await p.captura('descanso');
     await p.js('(()=>{const r=Date.now; Date.now=()=>r()+181000;})()');
     await p.hasta('document.querySelector("#descanso .numero").textContent === "¡Tiempo!"');
     await p.clic('[data-accion="reloj-parar"]');
-    await p.clic('[data-accion="pestana"][data-valor="records"]');
-    assert.match(await p.texto(), /22\.5 kg × 10/);
-    await p.captura('records');
-    await p.clic('[data-accion="pestana"][data-valor="ejercicios"]');
-    await p.poner('#buscar', 'sentadilla');
-    assert.ok(await p.js('document.querySelectorAll("#lista-ejercicios [data-accion=ficha]").length') >= 1);
-    await p.clic('#lista-ejercicios [data-accion="ficha"]');
-    assert.equal(await p.js('document.querySelectorAll("#hoja ol li").length'), 3);
-    await p.captura('tecnica');
-    await p.clic('[data-accion="cerrar-hoja"]');
-    // El registro de otro día aparece como "Anterior".
-    await p.js('(()=>{const e=JSON.parse(localStorage["kyzen:local"]); e.entrenos[0].fecha="2026-01-05"; e.modificado=Date.now()+9e5; localStorage["kyzen:local"]=JSON.stringify(e);})()');
-    const id = e.entrenos[0].series[0].ejercicioId;
-    await p.cargar('#fitness');
-    await p.clic('[data-accion="entorno"][data-valor="casa"]');
-    await p.poner('[data-cambio="ejercicio"]', id);
-    assert.match(await p.texto(), /Anterior.*20 kg × 10 @8/s);
-    await p.captura('anterior');
-    await p.poner('#s-reps', 8); await p.enviar('serie');
     await p.clic('[data-accion="borrar-serie"]');
     e = await p.guardado();
     assert.equal(e.entrenos.length, 1, 'borrar la última serie quita el entreno del día');
+    await p.clic('[data-accion="borrar-sesion"]'); await p.clic('[data-accion="confirmar-sesion"]');
+    e = await p.guardado();
+    assert.equal(e.entrenos.length, 0); assert.equal(xp(e), 0);
+    await p.cargar('#fitness'); await p.captura('bitacora');
   },
-  async 'nutrición, agua, recetas y Miza AI'(p) {
+  async 'rangos, emblema y silueta por fuerza'(p) {
     await p.entrar('#fitness');
-    await p.clic('[data-accion="pestana"][data-valor="nutricion"]');
+    await p.clic('[data-accion="pestana"][data-valor="rangos"]');
+    await p.poner('#r-peso', 70); await p.enviar('peso-corporal');
+    assert.match(await p.texto('#rango-global'), /Por descubrir/);
+    assert.equal(await p.js('document.querySelectorAll(".musculo.vacio").length'), 9, 'todo en gris sin registros');
+    await p.captura('rangos-vacio');
+    // Fuerza creciente en 3 grupos: el emblema debe pasar por los 9 rangos con dibujos distintos.
+    const vistos = new Map();
+    const colores = new Set();
+    for (const f of [0.02, 0.16, 0.29, 0.41, 0.54, 0.66, 0.78, 0.92, 1.05]) {
+      await p.js(`(async()=>{const {ESTANDARES}=await import('./js/datos/estandares.js'); const s=(id)=>({ejercicioId:id,peso:Math.max(1,Math.ceil(70*(ESTANDARES[id].base+(ESTANDARES[id].elite-ESTANDARES[id].base)*${f})*2)/2),reps:1,rpe:9});
+        const e=JSON.parse(localStorage['kyzen:local']); e.ajustes.tema=null; e.fuerza={elegidos:['press-de-banca','jalon-al-pecho','sentadilla-con-barra']}; e.entrenos=[{id:'x',fecha:'2026-01-05',entorno:'gym',series:e.fuerza.elegidos.map(s)}]; e.modificado=Date.now()+1e6*${f}+1e5; localStorage['kyzen:local']=JSON.stringify(e);})()`);
+      await p.cargar('#fitness');
+      await p.clic('[data-accion="pestana"][data-valor="rangos"]');
+      const r = await p.js('document.querySelector("header .logo").dataset.rango');
+      assert.equal(await p.js('document.querySelector("#rango-global").dataset.rango'), r, 'el emblema es el del Rango Global');
+      vistos.set(r, await p.js('document.querySelector("header .logo").innerHTML.replace(/lg\\d+/g,"")'));
+      colores.add(await p.js('getComputedStyle(document.querySelector(".musculo[data-valor=pecho] path")).fill'));
+      await p.captura(`rango-${vistos.size}-${r}`);
+    }
+    assert.deepEqual([...vistos.keys()], ['hierro', 'bronce', 'plata', 'oro', 'platino', 'esmeralda', 'diamante', 'campeon', 'elite']);
+    assert.equal(new Set(vistos.values()).size, 9, 'cada rango dibuja un emblema distinto');
+    assert.equal(colores.size, 9, 'la silueta cambia de color con cada rango');
+    assert.equal(await p.js('document.querySelectorAll(".musculo.vacio").length'), 5, 'hombros, brazos y core siguen sin registro, de frente y espalda');
+    await p.clic('.musculo[data-valor="brazos"]');
+    assert.match(await p.texto('#detalle-grupo'), /Brazos: sin registro/);
+    // El simulador no guarda nada y dice cuánto falta.
+    const antes = await p.guardado();
+    await p.poner('#sim-peso', 60); await p.poner('#sim-reps', 8); await p.enviar('simular');
+    assert.match(await p.texto('#sim-resultado'), /(Bronce|Plata|Oro) (I|II|III).*\+[\d.]+ kg/s);
+    assert.deepEqual((await p.guardado()).entrenos, antes.entrenos);
+    await p.js('document.querySelector("#simulador").scrollIntoView({block:"center"})'); await p.captura('simulador');
+    // El tema elegido a mano da su acabado al emblema.
+    await p.ir('perfil');
+    for (const [tema, r] of [['imparable', 'oro'], ['crecimiento', 'esmeralda'], ['disciplina', 'platino'], ['profesional', 'plata']]) {
+      await p.clic(`[data-accion="tema"][data-valor="${tema}"]`);
+      assert.equal(await p.js('document.querySelector("header .logo").dataset.rango'), r);
+    }
+    await p.clic('[data-accion="tema"][data-valor=""]');
+    assert.equal(await p.js('document.querySelector("header .logo").dataset.rango'), 'elite');
+  },
+  async 'KYZEN PRO: planes, límites, código y beneficios'(p) {
+    const CODIGO = process.env.KYZEN_CODIGO ?? readFileSync(join(RAIZ, 'pruebas/codigo-pro.local'), 'utf8').trim();
+    const bajadas = join(temporal, 'super'); mkdirSync(bajadas);
+    await cdp('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: bajadas, browserContextId: p.browserContextId });
+    await p.entrar();
+    await p.js(`(()=>{const e=JSON.parse(localStorage['kyzen:local']); e.ajustes.creador=false; e.perfil.peso=70; const d=new Date(); const f=(i)=>{const x=new Date(d.getFullYear(),d.getMonth(),d.getDate()-i); return [x.getFullYear(),String(x.getMonth()+1).padStart(2,'0'),String(x.getDate()).padStart(2,'0')].join('-')}; for(const i of [2,3,4]) e.dias[f(i)]={xp:{a:10}}; e.modificado=Date.now()+1000; localStorage['kyzen:local']=JSON.stringify(e);})()`);
+    await p.cargar();
+    assert.match(await p.texto(), /🔥 0/, 'un día perdido rompe la racha en Gratis');
+    await p.clic('[data-accion="ir"][data-valor="pro"]');
+    await p.hasta('!!document.querySelector("#planes")');
+    const planes = await p.js('[...document.querySelectorAll(".plan")].map(b=>b.innerText.replace(/\\s+/g," ").trim())');
+    assert.match(planes.join('|'), /Semanal \$39 MXN \/ semana\|Mensual \$99 MXN \/ mes\|Más popular \/ Ahorra 40% Anual \$699 MXN \/ año/);
+    await p.captura('pro');
+    await p.clic('.plan[data-valor="mensual"]');
+    assert.match(await p.texto('#activar-pro'), /\$99 MXN/);
+    assert.match(await p.texto('#comparar'), /Hábitos5Ilimitados.*Escudos de racha.*2 al mes.*x1\.5.*Análisis de comida3 al día/s);
+    for (const w of [320, 820, 390]) { await p.c('Emulation.setDeviceMetricsOverride', { width: w, height: 844, deviceScaleFactor: 1, mobile: w < 700 }); await p.sinDesborde(`PRO a ${w}px`); }
+    // Límites de Gratis
+    await p.ir('fitness'); await p.clic('[data-accion="pestana"][data-valor="comida"]');
+    await p.poner('#n-texto', 'unicornio'); await p.enviar('analizar');
+    for (let i = 0; i < 3; i++) { await p.poner('#n-texto', '2 huevos'); await p.enviar('analizar'); assert.ok(!(await p.js('document.querySelector("#hoja").open')), `análisis ${i + 1}`); }
+    assert.ok(await p.js('document.querySelectorAll("#sugerencias [data-accion=receta]").length') === 2, 'sugiere recetas');
+    await p.enviar('analizar');
+    assert.match(await p.texto('#hoja'), /3 análisis de comida al día/); await p.captura('limite'); await p.clic('[data-accion="cerrar-hoja"]');
+    await p.poner('#super-texto', 'Huevo, tortillas, huevo'); await p.enviar('super');
+    assert.equal((await p.guardado()).super.length, 2);
+    await p.clic('[data-accion="super-exportar"]');
+    assert.match(await p.texto('#hoja'), /PRO/); await p.clic('[data-accion="cerrar-hoja"]');
+    await p.clic('[data-accion="pestana"][data-valor="rangos"]');
+    assert.ok(!(await p.js('!!document.querySelector("#comparativa")')));
+    // Código
+    await p.clic('#rankeados [data-accion="ir"][data-valor="pro"]'); await p.hasta('!!document.querySelector("#pro-codigo")');
+    await p.poner('#pro-codigo', 'KYZEN-PRO-0000'); await p.enviar('codigo-pro');
+    await p.hasta('document.querySelector("#toast").classList.contains("error")');
+    assert.ok(!(await p.js('!!document.querySelector("#pro-activo")')));
+    await p.poner('#pro-codigo', ` ${CODIGO.toLowerCase()} `); await p.enviar('codigo-pro');
+    await p.hasta('!!document.querySelector("#pro-activo")');
+    await p.captura('pro-activo');
+    // Beneficios
+    await p.ir('inicio');
+    assert.ok(await p.js('!!document.querySelector("header .insignia-pro")'), 'insignia PRO');
+    const antes = xp(await p.guardado());
+    await p.clic('[data-accion="habito-hoy"][data-valor="biblia"]');
+    assert.equal(xp(await p.guardado()) - antes, 60, 'x1.5 de 40 XP');
+    await p.ir('perfil'); await p.clic('[data-accion="tema"][data-valor="elite"]');
+    assert.equal(await p.js('document.documentElement.dataset.tema'), 'elite');
+    await p.captura('perfil-pro');
+    await p.ir('habitos');
+    await p.poner('#h-nombre', 'Leer'); await p.enviar('habito'); assert.equal((await p.guardado()).habitos.length, 7);
+    await p.ir('fitness'); await p.clic('[data-accion="pestana"][data-valor="comida"]');
+    await p.poner('#n-texto', '2 huevos'); await p.enviar('analizar'); assert.ok(!(await p.js('document.querySelector("#hoja").open')));
+    await p.clic('[data-accion="super-exportar"]');
+    let lista; for (let i = 0; i < 100 && !lista; i++) { lista = readdirSync(bajadas).find((f) => f.endsWith('.txt')); await pausa(50); }
+    assert.match(readFileSync(join(bajadas, lista), 'utf8'), /☐ Huevo/);
+    await p.clic('[data-accion="pestana"][data-valor="rangos"]');
+    assert.ok(await p.js('!!document.querySelector("#comparativa")')); assert.match(await p.texto('#rankeados'), /de 58/);
+    // Escudo: con PRO desde hace una semana, un día perdido se cubre solo.
+    await p.js(`(()=>{const c=JSON.parse(localStorage['kyzen-cuentas']); c.pro.desde='2026-01-01'; c.modificado=Date.now()+1000; localStorage['kyzen-cuentas']=JSON.stringify(c); const e=JSON.parse(localStorage['kyzen:local']); const d=new Date(); for(const [f] of Object.entries(e.dias)) if(e.dias[f].escudo) throw new Error('escudo antes de tiempo'); e.modificado=Date.now()+2000; localStorage['kyzen:local']=JSON.stringify(e);})()`);
+    await p.cargar();
+    assert.equal(Object.values((await p.guardado()).dias).filter((d) => d.escudo).length, 1);
+    assert.match(await p.texto(), /🔥 4/, 'la racha sigue: 3 días y hoy, sin sumar el escudo');
+    // PRO no viaja en el respaldo y quitarlo no borra nada.
+    assert.ok(!JSON.stringify(await p.guardado()).includes('"pro"'));
+    await p.js('location.hash="pro"'); await p.hasta('!!document.querySelector("[data-accion=quitar-pro]")');
+    await p.clic('[data-accion="quitar-pro"]'); await p.clic('[data-accion="confirmar-quitar-pro"]');
+    await p.hasta('!!document.querySelector("#planes")');
+    assert.equal((await p.guardado()).habitos.length, 7);
+    assert.equal(await p.js('document.documentElement.dataset.tema'), 'inicio');
+  },
+  async 'ilustraciones, videos y fotos'(p) {
+    await p.entrar('#fitness');
+    await p.clic('[data-accion="pestana"][data-valor="tecnica"]');
+    const ids = await p.js('[...document.querySelectorAll("#lista-ejercicios [data-accion=ficha]")].map(b=>b.dataset.valor)');
+    assert.equal(ids.length, 58);
+    const videos = new Set();
+    for (const id of ids) {
+      await p.clic(`#lista-ejercicios [data-valor="${id}"]`);
+      const f = await p.js('(()=>{const h=document.querySelector("#hoja"); const a=h.querySelector(".video a"); return {anima:h.querySelectorAll(".ilustra > .figura animate").length, fases:h.querySelectorAll(".fases svg").length, distintas:h.querySelectorAll(".fases svg")[0]?.innerHTML!==h.querySelectorAll(".fases svg")[1]?.innerHTML, url:a.href, t:a.textContent, r:a.rel, mal:/NaN|undefined/.test(h.innerHTML)}})()');
+      assert.ok(f.anima > 0 && f.fases === 2 && f.distintas && !f.mal, `ilustración de ${id}`);
+      assert.match(f.url, /^https:\/\/www\.youtube\.com\/watch\?v=[\w-]{11}$/); assert.match(f.t, /Ver video de técnica correcta/); assert.equal(f.r, 'noopener');
+      videos.add(f.url);
+    }
+    assert.ok(videos.size >= 56);
+    await p.captura('ficha');
+    // La animación se mueve de verdad.
+    const forma = () => p.js('(()=>{const e=document.querySelector("#hoja .ilustra > .figura animate").parentElement; return e.getBoundingClientRect().toJSON()})()');
+    const a = await forma(); await p.js('document.querySelector("#hoja .ilustra > .figura").setCurrentTime(1.6)'); await pausa(80);
+    assert.notDeepEqual(await forma(), a);
+    await p.clic('[data-accion="cerrar-hoja"]');
+    await p.clic('[data-accion="pestana"][data-valor="comida"]');
+    let total = 0; let fotos = 0;
+    for (const m of ['desayuno', 'comida', 'cena', 'snack', 'escuela', 'preentreno']) {
+      await p.clic(`[data-accion="momento"][data-valor="${m}"]`);
+      await p.js('document.querySelectorAll("img[data-plato]").forEach(i=>{i.loading="eager"})');
+      await p.hasta('[...document.querySelectorAll("img[data-plato]")].every(i=>i.complete&&i.naturalWidth>0)');
+      for (const id of await p.js('[...document.querySelectorAll("section:last-of-type [data-accion=receta], [data-accion=receta]")].map(b=>b.dataset.valor)')) {
+        await p.clic(`[data-accion="receta"][data-valor="${id}"]`);
+        const r = await p.js('(()=>{const h=document.querySelector("#hoja"); return {svg:!!h.querySelector(".plato svg"), foto:!!h.querySelector(".plato img"), credito:h.querySelector(".credito").textContent, url:h.querySelector(".video a").href, t:h.querySelector(".video a").textContent}})()');
+        assert.ok(r.svg && (!r.foto || /Foto de referencia: .+, .*(CC|domain|Dominio|PDM)/i.test(r.credito)), `foto de ${id}: ${r.credito}`);
+        assert.match(r.url, /watch\?v=[\w-]{11}$/); assert.match(r.t, /Ver video de preparación/);
+        total++; fotos += r.foto;
+      }
+    }
+    assert.equal(total, 64); console.log(`  ${fotos} de 64 recetas con foto real`);
+    await p.captura('receta-foto');
+    // Sin la foto queda el dibujo.
+    await p.js('document.querySelector("#hoja .plato img")?.dispatchEvent(new Event("error"))');
+    assert.ok(await p.js('!document.querySelector("#hoja .plato img") && !!document.querySelector("#hoja .plato svg")'));
+    // Sin rastros de lo eliminado en ninguna pantalla.
+    await p.clic('[data-accion="cerrar-hoja"]');
+    let todo = '';
+    for (const r of ['inicio', 'progreso', 'habitos', 'perfil', 'fitness']) { await p.ir(r); todo += await p.js('document.body.innerHTML'); }
+    for (const x of ['bitacora', 'rangos', 'tecnica', 'comida']) { await p.clic(`[data-accion="pestana"][data-valor="${x}"]`); todo += await p.js('document.body.innerHTML'); }
+    assert.doesNotMatch(todo, /gemini|api key|generar (otra )?rutina|buscar actualizaci|miza ai/i);
+  },
+  async 'nutrición, agua y recetas'(p) {
+    await p.entrar('#fitness');
+    await p.clic('[data-accion="pestana"][data-valor="comida"]');
     const metas = [];
     for (const o of ['definicion', 'mantenimiento', 'volumen']) {
       await p.poner('#n-peso', 70); await p.poner('#n-objetivo', o); await p.enviar('macros');
@@ -644,15 +784,6 @@ const escenarios = {
     await p.captura('receta');
     await p.clic('[data-accion="comer-receta"]');
     assert.equal(Object.values((await p.guardado()).dias)[0].comidas.length, 3);
-    // Gemini simulado: comprueba la petición sin usar internet ni una clave real.
-    await p.ir('perfil');
-    await p.poner('#g-key', 'clave-de-prueba'); await p.enviar('gemini');
-    await p.js('window.fetch=async(u,o)=>{window.pedido={u,k:o.headers["x-goog-api-key"]};return new Response(JSON.stringify({candidates:[{content:{parts:[{text:"Cena <b>atún</b>"}]}}]}))}');
-    await p.ir('fitness');
-    await p.poner('#ia-texto', '¿Qué ceno?'); await p.enviar('preguntar');
-    await p.hasta('document.querySelector("#ia-respuesta").textContent === "Cena <b>atún</b>"');
-    const pedido = await p.js('pedido');
-    assert.match(pedido.u, /gemini-2\.5-flash:generateContent$/); assert.equal(pedido.k, 'clave-de-prueba');
   },
   async 'temas, niveles, exportar e importar'(p) {
     const bajadas = join(temporal, 'bajadas');
@@ -668,14 +799,12 @@ const escenarios = {
     }
     assert.equal(fondos.size, 6);
     await p.poner('#p-nombre', 'Miza <b>'); await p.poner('#p-peso', 68.5); await p.enviar('perfil');
-    await p.poner('#g-key', 'SECRETA'); await p.enviar('gemini');
     await p.clic('[data-accion="exportar"]');
     let archivo;
     for (let i = 0; i < 100 && !archivo; i++) { archivo = readdirSync(bajadas).find((f) => f.endsWith('.json')); await pausa(50); }
     assert.ok(archivo, 'se descargó el respaldo');
     const ruta = join(bajadas, archivo);
     const texto = readFileSync(ruta, 'utf8');
-    assert.ok(!texto.includes('SECRETA'), 'la clave no sale en el respaldo');
     // Se modifica el respaldo para tener XP de nivel alto y se importa por el selector de archivos.
     const r = JSON.parse(texto);
     r.ajustes.tema = null;
@@ -687,7 +816,7 @@ const escenarios = {
     await p.clic('[data-accion="confirmar-importar"]');
     const e = await p.guardado();
     assert.equal(Object.keys(e.dias).filter((f) => f.startsWith('2025-02')).length, 28);
-    assert.equal(e.perfil.nombre, 'Miza <b>'); assert.equal(e.ajustes.geminiKey, 'SECRETA');
+    assert.equal(e.perfil.nombre, 'Miza <b>');
     assert.notEqual(await p.js('document.documentElement.dataset.tema'), 'inicio', 'el tema sube solo con el nivel');
     const malo = join(temporal, 'malo.json');
     for (const contenido of ['{no es json', '{"otra":"app"}']) {
@@ -707,7 +836,7 @@ const escenarios = {
         await p.sinDesborde(`${r} a ${ancho}px`);
         if (ancho >= 820) await p.captura(`${r}-${ancho}`);
       }
-      for (const t of ['ejercicios', 'records', 'nutricion', 'entrenar']) { await p.clic(`[data-accion="pestana"][data-valor="${t}"]`); await p.sinDesborde(`${t} a ${ancho}px`); }
+      for (const t of ['tecnica', 'rangos', 'comida', 'bitacora']) { await p.clic(`[data-accion="pestana"][data-valor="${t}"]`); await p.sinDesborde(`${t} a ${ancho}px`); }
       await p.js('location.hash="apuntes"'); await p.hasta('!!document.querySelector("#ap-texto")');
       for (const t of ['recordatorios', 'capsulas', 'apuntes']) { await p.clic(`[data-accion="ap-pestana"][data-valor="${t}"]`); await p.sinDesborde(`apuntes/${t} a ${ancho}px`); }
     }
@@ -724,16 +853,16 @@ const escenarios = {
     const { installabilityErrors } = await p.c('Page.getInstallabilityErrors');
     // El modo incógnito del contexto de prueba no cuenta como fallo de la app.
     assert.deepEqual(installabilityErrors.map((x) => x.errorId).filter((x) => x !== 'in-incognito'), []);
-    const faltan = await p.js(`(async()=>{const c=await caches.open((await caches.keys())[0]); const g=(await c.keys()).map(r=>r.url); return performance.getEntriesByType('resource').map(r=>r.name).filter(u=>!g.includes(u)&&!u.endsWith('sw.js'));})()`);
+    const faltan = await p.js(`(async()=>{const c=await caches.open('kyzen-4.0.0'); const g=(await c.keys()).map(r=>r.url); return performance.getEntriesByType('resource').map(r=>r.name).filter(u=>!g.includes(u)&&!u.endsWith('sw.js')&&!u.includes('/comidas/'));})()`);
     assert.deepEqual(faltan, [], 'todo lo que carga la app está en la caché');
     await p.c('Network.enable');
     await p.c('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 });
     await p.cargar('#fitness');
-    assert.match(await p.texto(), /Arma tu rutina/);
+    assert.match(await p.texto(), /Guardar en mi bitácora/);
   },
   async 'app nativa: el puente pierde respuestas y aun así arranca y programa'(p) {
     await p.entrar();
-    await p.js(`(()=>{const k='kyzen:'+JSON.parse(localStorage.getItem('kyzen-cuentas')).activa, e=JSON.parse(localStorage.getItem(k)); e.ajustes.notificaciones=true; e.propios=[{id:'a',titulo:'Repasar',etiqueta:'estudio',fecha:'2020-01-01',hora:'23:59',repetir:'diario',activo:true}]; e.modificado=Date.now()+1000; localStorage.setItem(k,JSON.stringify(e));})()`);
+    await p.js(`(()=>{const k='kyzen:'+JSON.parse(localStorage.getItem('kyzen-cuentas')).activa, e=JSON.parse(localStorage.getItem(k)); e.ajustes.notificaciones=true; e.ajustes.sonidoAviso='pulso'; e.propios=[{id:'a',titulo:'Repasar',etiqueta:'estudio',fecha:'2020-01-01',hora:'23:59',repetir:'diario',activo:true}]; e.modificado=Date.now()+1000; localStorage.setItem(k,JSON.stringify(e));})()`);
     await p.c('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
       const veces = {}; window.llamadas = [];
       const r = { checkPermissions: { display: 'granted' }, getPending: { notifications: [] }, checkExactNotificationSetting: { exact_alarm: 'granted' } };
@@ -743,7 +872,9 @@ const escenarios = {
     await p.hasta('document.querySelector("#vista")?.dataset.listo === "1" && !document.querySelector("#nav").hidden', 8000);
     await p.hasta('llamadas.filter(([m]) => m === "schedule").length >= 2', 20000);
     const avisos = await p.js('llamadas.filter(([m]) => m === "schedule").at(-1)[1].notifications');
-    assert.ok(avisos.length >= 59 && avisos.every((n) => n.title.includes('Repasar') && n.schedule.allowWhileIdle && n.isExactNotification), 'programa todos los días');
+    assert.ok(avisos.length >= 59 && avisos.every((n) => n.title.includes('Repasar') && n.schedule.allowWhileIdle && n.isExactNotification && n.channelId === 'kyzen-pulso'), 'programa todos los días con el sonido elegido');
+    const canales = Object.fromEntries((await p.js('llamadas.filter(([m]) => m === "createChannel").map(([, o]) => o)')).map((c) => [c.id, c.sound ?? c.importance]));
+    assert.deepEqual(canales, { 'kyzen-campana': 'campana.wav', 'kyzen-pulso': 'pulso.wav', 'kyzen-silencio': 2 });
     await p.ir('perfil');
     assert.equal(await p.js('document.querySelector("[data-accion=permiso-avisos]").getAttribute("aria-checked")'), 'true', 'el permiso se refleja aunque haya llegado tarde');
   },

@@ -12,7 +12,7 @@ const v2 = (extra = {}) => ({
 
 test('un perfil de la versión 2 conserva todo y recibe los campos nuevos vacíos', () => {
   const e = normalizar(v2());
-  assert.equal(e.version, 4);
+  assert.equal(e.version, 5);
   assert.deepEqual([e.propios, e.apuntes, e.capsulas, e.metas, e.ajustes.camara, d0(e).reto, d0(e).enfoque], [[], [], [], [], false, null, 0]);
   assert.deepEqual([e.bienvenida.completada, e.ajustes.creador], [true, false]);
   assert.deepEqual([e.perfil.nombre, e.perfil.sexo, e.perfil.objetivo, e.perfil.entorno, e.perfil.complexion, e.perfil.diasSemana], ['Ana', 'm', 'definicion', 'casa', 'robusta', 4]);
@@ -41,5 +41,19 @@ test('v4: ida y vuelta de apuntes, avisos, cápsulas, metas y fotos', () => {
   e.metas.push({ id: 'm1', titulo: 'Correr', inicio: '2026-12-01', fin: '2027-02-28', hitos: [{ id: 'h1', texto: '1 km', hecho: true }] });
   Object.assign(d0(e), { reto: { id: 'x', hecho: true }, enfoque: 45, avisos: { 'p:r1@18:30': true, 'agua@08:00': true, 'capsula:c1': true } });
   d0(e).comidas.push({ id: 'k', nombre: 'Taco', kcal: 200, proteina: 10, momento: 'cena', foto: 'f1' });
+  assert.deepEqual(normalizar(JSON.parse(JSON.stringify(e))), e);
+});
+test('v5: borra la clave de Gemini, conserva el sonido elegido y propone 3 ejercicios rankeados', () => {
+  const serie = (ejercicioId) => ({ ejercicioId, reps: 8, peso: 20, rpe: 8 });
+  const e = normalizar({ ...v2(), version: 4, ajustes: { sonido: false, geminiKey: 'SECRETA', geminiModelo: 'x-1' },
+    metas: Array.from({ length: 6 }, (_, i) => ({ id: `m${i}`, titulo: 'M', inicio: '2026-12-01', fin: '2027-02-28', hitos: [] })),
+    entrenos: [['a', 'b'], ['b', 'c'], ['b', 'c', 'd']].map((l, i) => ({ id: `t${i}`, fecha: `2026-12-0${i + 1}`, entorno: 'gym', series: l.map(serie) })) });
+  assert.doesNotMatch(JSON.stringify(e), /SECRETA|gemini/i);
+  assert.deepEqual([e.ajustes.sonidoAviso, e.metas.length, e.super, d0(e).escudo, d0(e).usos], ['silencio', 6, [], false, { analisis: 0, alacena: 0 }]);
+  assert.deepEqual(e.fuerza.elegidos.slice(0, 2), ['b', 'c']);
+  assert.equal(e.fuerza.elegidos.length, 3);
+  assert.equal(normalizar(v2()).ajustes.sonidoAviso, 'campana');
+  e.super.push({ id: 's1', nombre: 'Huevo', hecho: true });
+  Object.assign(d0(e), { escudo: true, usos: { analisis: 2, alacena: 1 } });
   assert.deepEqual(normalizar(JSON.parse(JSON.stringify(e))), e);
 });

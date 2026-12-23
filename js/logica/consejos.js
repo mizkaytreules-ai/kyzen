@@ -45,11 +45,11 @@ export function recomendaciones(estado, hoy = claveFecha()) {
   const comidas = dia.comidas ?? [];
   const falta = macros ? Math.round(macros.proteina - comidas.reduce((s, c) => s + (c.proteina || 0), 0)) : 0;
   if (comidas.length && falta > 15) {
-    agregar('🍳', 'Te faltan ' + falta + ' g de proteína', 'En Nutrición tienes ideas según tus gustos y lo que hay en tu casa.', 'fitness');
+    agregar('🍳', 'Te faltan ' + falta + ' g de proteína', 'En Comida tienes ideas según tus gustos y lo que hay en tu casa.', 'fitness');
   }
   const ultimo = entrenos.map(e => e.fecha).filter(f => f <= hoy).sort().at(-1);
   if (ultimo && ultimo < sumarDias(hoy, -2) && !dia.descarga) {
-    agregar('💪', 'Vuelve a entrenar', 'Llevas más de 2 días sin registrar un entreno. Una rutina de 20 minutos basta.', 'fitness');
+    agregar('💪', 'Vuelve a entrenar', 'Llevas más de 2 días sin registrar un entreno. Con 20 minutos basta.', 'fitness');
   }
   const bajo = pilarBajo(dias, hoy);
   if (bajo) {

@@ -1,14 +1,17 @@
-import { estado, exportar, importar, normalizar, sesion, guardarCuentas } from '../almacen.js';
+import { estado, esPro, exportar, importar, normalizar, sesion, guardarCuentas } from '../almacen.js';
 import { salir, proteger } from '../cuentas.js';
 import { camposCuenta } from './acceso.js';
 import { claveFecha } from '../logica/fechas.js';
 import { TEMAS } from '../logica/niveles.js';
 import { actividadPorDias } from '../logica/plan.js';
-import { vistas, acciones, envios, cambios, cabecera, nivelActual, pintar, cambiar, abierta, candado, temaAbierto, temaActivo } from '../nucleo.js';
-import { $, esc, logo, opciones, toast, abrirHoja, cerrarHoja, VERSION_APP } from '../ui.js';
+import { vistas, acciones, envios, cambios, cabecera, nivelActual, pintar, cambiar, temaAbierto, temaActivo, misRangos, ACABADO } from '../nucleo.js';
+import { $, esc, opciones, toast, abrirHoja, cerrarHoja, VERSION_APP } from '../ui.js';
+import { logo } from '../logo.js';
+import { botonPro } from './pro.js';
 import { tarjetaPermisos } from '../permisos.js';
 import { esNativa, entregarArchivo } from '../nativo.js';
 import { pedirFoto, guardarFoto, borrarFoto } from '../fotos.js';
+import { SONIDOS } from '../logica/sonidos.js';
 import { OBJETIVOS, conOpcionOtro } from './nutricion.js';
 
 const ESTILO = { inicio: 'Blanco y morado', disciplina: 'Blanco y azul eléctrico', profesional: 'Negro y plata', crecimiento: 'Negro y esmeralda', imparable: 'Negro y dorado', elite: 'Cristal y diamante' };
@@ -31,7 +34,8 @@ acciones.salir = () => salir();
 envios.proteger = async (d) => {
   try { await proteger(d); pintar({ limpio: true }); toast('Cuenta protegida'); } catch (e) { toast(e.message, 'error'); }
 };
-acciones.creador = () => cambiar(() => { estado.ajustes.creador = !estado.ajustes.creador; }, { mensaje: estado.ajustes.creador ? 'Modo Creador apagado' : 'Modo Creador activo' });
+acciones.creador = () => abrirHoja('¿Apagar el Modo Creador?', '<p>Los temas y guías volverán a abrirse por nivel o con KYZEN PRO.</p><button class="boton peligro" data-accion="apagar-creador">Apagar</button>');
+acciones['apagar-creador'] = () => { cerrarHoja(); cambiar(() => { estado.ajustes.creador = false; }, { mensaje: 'Modo Creador apagado' }); };
 
 vistas.perfil = {
   titulo: 'Perfil',
@@ -41,10 +45,11 @@ vistas.perfil = {
     const { nivel } = nivelActual();
     const instalada = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
     return `${cabecera(p.nombre, `Nivel ${nivel} de 100`)}
-    <section class="tarjeta todo"><h2>Vista previa de temas</h2><p>Se desbloquean al subir de nivel. Con el Modo Creador puedes probarlos todos.</p>
-      <div class="temas">${TEMAS.map((t, i) => `<button class="tema" data-tema="${t.id}" data-accion="tema" data-valor="${t.id}" aria-pressed="${temaActivo() === t.id}">${logo(i, 48)}<strong>${esc(t.nombre)}</strong><small>${ESTILO[t.id]}<br>${nivel >= t.nivel ? 'Desbloqueado' : `${temaAbierto(t.id) ? '' : '🔒 '}Nivel ${t.nivel}`}</small></button>`).join('')}</div>
-      <button class="boton" data-accion="tema" data-valor="" aria-pressed="${!a.tema}">${a.tema ? 'Volver al tema de mi nivel' : '✓ Usando el tema de tu nivel'}</button>
-      <button class="check" data-accion="creador" aria-pressed="${a.creador}"><span>Modo Creador<br><small>Abre todas las funciones y temas sin esperar al nivel</small></span></button></section>
+    <section class="tarjeta todo" id="tarjeta-pro">${botonPro()}<small>${esPro() ? 'Todo abierto en este dispositivo.' : 'Hábitos y análisis sin límite, mapa muscular completo y todos los temas.'}</small></section>
+    <section class="tarjeta todo"><h2>Temas y emblema</h2><p>${esPro() ? 'Tienes todos los temas abiertos.' : 'Se abren al subir de nivel o con KYZEN PRO.'} Tu emblema evoluciona con tu Rango Global${misRangos().global ? ` (${esc(misRangos().global.nombre)})` : ''}; si eliges un tema, toma su acabado.</p>
+      <div class="temas">${TEMAS.map((t) => `<button class="tema" data-tema="${t.id}" data-accion="tema" data-valor="${t.id}" aria-pressed="${temaActivo() === t.id}">${logo(ACABADO[t.id], 52)}<strong>${esc(t.nombre)}</strong><small>${ESTILO[t.id]}<br>${temaAbierto(t.id) ? 'Desbloqueado' : `🔒 Nivel ${t.nivel} o PRO`}</small></button>`).join('')}</div>
+      <button class="boton" data-accion="tema" data-valor="" aria-pressed="${!a.tema}">${a.tema ? 'Volver al automático (nivel y rango)' : '✓ Automático: tema por nivel, emblema por rango'}</button>
+      ${a.creador ? '<button class="check" data-accion="creador" aria-pressed="true"><span>Modo Creador<br><small>Lo tienes de una versión anterior. Si lo apagas, no se puede volver a encender.</small></span></button>' : ''}</section>
     ${tarjetaPermisos()}
     ${tarjetaCuenta()}
     <section class="tarjeta"><h2>Tus datos</h2>
@@ -62,12 +67,10 @@ vistas.perfil = {
       <button class="boton" data-accion="elegir-archivo">Importar Respaldo (.json)</button><input id="archivo" type="file" accept=".json,application/json" data-cambio="archivo" hidden>
       <small>Importar reemplaza lo que haya en este dispositivo; no mezcla los dos. Las fotos no van en el respaldo: descárgalas desde Progreso o tus comidas.</small></section>
     <section class="tarjeta"><h2>Ajustes</h2>
-      <button class="check" data-accion="sonido" aria-pressed="${a.sonido}">Sonido en cronómetro y recordatorios</button>
-      <button class="boton" data-accion="recordatorios">Configurar recordatorios</button>
-      ${esNativa ? `<h3>KYZEN para Android</h3><a class="boton enlazado" href="https://mizkaytreules-ai.github.io/kyzen/descargar.html" target="_blank" rel="noopener">Buscar actualización</a><small>Instala la versión nueva encima de esta: conservas tus datos. ¿Venías de la web? Exporta allá tu respaldo e impórtalo aquí.</small>` : `<h3>Instalar</h3><a class="boton enlazado" href="descargar.html">Descargar la app para Android</a>`}
+      <button class="boton" data-accion="recordatorios">🔔 Sonido de avisos: ${SONIDOS.find(([id]) => id === a.sonidoAviso)[2]}</button>
+      ${esNativa ? '<small>¿Venías de la web? Exporta allá tu respaldo e impórtalo aquí.</small>' : '<h3>Instalar</h3><a class="boton enlazado" href="descargar.html">Descargar la app para Android</a>'}
       ${esNativa ? '' : instalada ? '<p>KYZEN ya está instalada.</p>' : instalar ? '<button class="boton" data-accion="instalar">Instalar KYZEN</button>' : '<p>iPhone o iPad: Compartir en Safari, "Agregar a inicio". En Android también puedes usar el menú ⋮ de Chrome, "Instalar app".</p>'}
       <small id="version">KYZEN v${VERSION_APP}</small>
-      ${abierta('gemini') ? `<details id="gemini"><summary>Conectar Google Gemini (opcional)</summary><form data-enviar="gemini"><label>API Key<input id="g-key" name="key" type="password" autocomplete="off" maxlength="200" value="${esc(a.geminiKey)}"></label><label>Modelo<input id="g-modelo" name="modelo" required pattern="[A-Za-z0-9_.\\-]{3,60}" value="${esc(a.geminiModelo)}"></label><button class="boton">Guardar</button></form><small>La clave se guarda solo en este dispositivo y no se incluye en el respaldo. Déjala vacía para desconectar.</small></details>` : candado('gemini')}
     </section>`;
   },
 };
@@ -80,7 +83,6 @@ acciones.tema = (el) => {
 const cambiarFoto = async (id) => { const previa = estado.perfil.foto; cambiar(() => { estado.perfil.foto = id; }, { mensaje: id ? 'Foto guardada' : 'Foto quitada' }); if (previa) await borrarFoto(previa); };
 acciones['foto-perfil'] = () => pedirFoto('Foto de perfil', async (b) => cambiarFoto(await guardarFoto(b, 'perfil')), { frontal: true });
 acciones['quitar-foto-perfil'] = () => cambiarFoto(null);
-acciones.sonido = () => cambiar(() => { estado.ajustes.sonido = !estado.ajustes.sonido; });
 acciones.instalar = async () => { await instalar?.prompt(); instalar = null; pintar(); };
 envios.perfil = (d) => cambiar(() => {
   const n = (v) => (v === '' ? null : Number(v));
@@ -88,7 +90,6 @@ envios.perfil = (d) => cambiar(() => {
   sesion().nombre = estado.perfil.nombre;
   guardarCuentas();
 }, { mensaje: 'Datos guardados', limpio: true });
-envios.gemini = (d) => cambiar(() => { estado.ajustes.geminiKey = d.key.trim(); estado.ajustes.geminiModelo = d.modelo.trim(); }, { mensaje: d.key.trim() ? 'Gemini conectado' : 'Gemini desconectado', limpio: true });
 
 acciones.exportar = async () => {
   try {

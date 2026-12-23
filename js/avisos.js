@@ -1,18 +1,18 @@
 // Recordatorios: dentro de la app y como notificación del sistema. Con KYZEN cerrada del todo no hay avisos:
 // eso exigiría un servidor; para esos casos se ofrece el calendario del teléfono (.ics).
 import { estado, dia, sesion } from './almacen.js';
-import { recordatoriosPendientes, TIPOS } from './logica/recordatorios.js';
+import { recordatoriosPendientes } from './logica/recordatorios.js';
+import { SONIDOS } from './logica/sonidos.js';
 import { propiosPendientes, capsulasListas } from './logica/apuntes.js';
-import { notificar, avisosActivos } from './permisos.js';
+import { notificar } from './permisos.js';
 import { esNativa, sincronizarNativo } from './nativo.js';
 import { programarAvisos } from './logica/programar.js';
 import { enfoqueActivo } from './vistas/enfoque.js';
 import { claveFecha } from './logica/fechas.js';
-import { acciones, envios, cambiar, pintar } from './nucleo.js';
+import { acciones, cambiar, pintar } from './nucleo.js';
 import { esc, toast, abrirHoja, cerrarHoja, prepararAudio, alertaSonora } from './ui.js';
 import { abrirPestana } from './vistas/fitness.js';
 
-const NOMBRES = { agua: '💧 Agua', comidas: '🍽️ Comidas', entreno: '💪 Entreno', habitos: '✅ Hábitos' };
 const pendientes = () => {
   const ahora = new Date();
   return [...propiosPendientes(estado, ahora), ...recordatoriosPendientes(estado, ahora),
@@ -21,7 +21,7 @@ const pendientes = () => {
 
 export function campana() {
   const n = pendientes().length;
-  return `<button class="redondo campana" data-accion="recordatorios" aria-label="Recordatorios: ${n} pendientes">🔔${n ? `<b>${n}</b>` : ''}</button>`;
+  return `<button class="redondo campana" data-accion="recordatorios" aria-label="Sonido de avisos. Recordatorios pendientes: ${n}">🔔${n ? `<b>${n}</b>` : ''}</button>`;
 }
 export function tarjetaRecordatorios() {
   const l = pendientes();
@@ -41,26 +41,16 @@ acciones['descartar-aviso'] = (el) => cambiar(() => {
   if (unico) unico.activo = false; else dia().avisos[clave] = true;
 });
 
-acciones.recordatorios = () => {
-  const r = estado.recordatorios;
-  abrirHoja('Recordatorios', `<form data-enviar="recordatorios">
-    <label class="eleccion"><input type="checkbox" name="activos" ${r.activos ? 'checked' : ''}>Recordatorios activos</label>
-    ${TIPOS.map((t) => `<fieldset class="enlinea horas"><legend><label style="display:flex;align-items:center;gap:8px;min-height:44px"><input type="checkbox" name="${t}" ${r[t].activo ? 'checked' : ''} style="width:20px;height:20px">${NOMBRES[t]}</label></legend>${r[t].horas.map((h, i) => `<input type="time" name="${t}-${i}" value="${h}" required aria-label="${NOMBRES[t]}, hora ${i + 1}">`).join('')}</fieldset>`).join('')}
-    <button class="boton principal">Guardar recordatorios</button></form>
-    ${avisosActivos() ? '<p>Notificaciones del sistema activas.</p>' : '<button class="boton" data-accion="permiso-avisos">Activar notificaciones del sistema</button>'}
-    <button class="boton" data-accion="ir" data-valor="apuntes">Crear un recordatorio propio</button>
-    <small>${esNativa ? 'Los avisos suenan aunque KYZEN esté cerrada.' : 'Los avisos llegan mientras KYZEN está abierta o en segundo plano. Si la cierras, verás lo pendiente al volver.'}</small>`);
-};
-envios.recordatorios = (d) => {
-  cerrarHoja();
+acciones.recordatorios = () => abrirHoja('Sonido de tus avisos', `<div class="sonidos" role="group" aria-label="Sonido">${SONIDOS.map(([id, icono, nombre]) => `<button class="sonido" data-accion="sonido-aviso" data-valor="${id}" aria-pressed="${estado.ajustes.sonidoAviso === id}"><span aria-hidden="true">${icono}</span>${nombre}</button>`).join('')}</div>
+    <small>Toca uno para escucharlo. Vale para tus recordatorios y cronómetros.</small>
+    ${estado.recordatorios.activos ? '' : '<p>Tus recordatorios están apagados.</p><button class="boton principal" data-accion="reactivar-avisos">Volver a activarlos</button>'}`);
+acciones['sonido-aviso'] = (el) => {
   prepararAudio();
-  cambiar(() => {
-    const r = estado.recordatorios;
-    r.activos = d.activos === 'on';
-    for (const t of TIPOS) r[t] = { activo: d[t] === 'on', horas: r[t].horas.map((_, i) => d[`${t}-${i}`]) };
-  }, { mensaje: d.activos === 'on' ? 'Recordatorios activos' : 'Recordatorios apagados' });
-  revisar();
+  cambiar(() => { estado.ajustes.sonidoAviso = el.dataset.valor; });
+  alertaSonora(el.dataset.valor);
+  for (const b of el.parentElement.children) b.setAttribute('aria-pressed', b === el);
 };
+acciones['reactivar-avisos'] = () => { cerrarHoja(); cambiar(() => { estado.recordatorios.activos = true; }, { mensaje: 'Recordatorios activos' }); revisar(); };
 
 // Cada aviso suena una sola vez por sesión de navegador, aunque se recargue la página.
 const CLAVE = 'kyzen-anunciados';
@@ -80,7 +70,7 @@ function revisar() {
   for (const r of nuevos) anunciados.add(`${sesion().id}|${claveFecha()}|${r.clave}`);
   try { sessionStorage.setItem(CLAVE, JSON.stringify([...anunciados])); } catch { /* no es crítico */ }
   toast(nuevos.length === 1 ? `${nuevos[0].icono} ${nuevos[0].titulo}` : `🔔 Tienes ${nuevos.length} recordatorios`);
-  if (estado.ajustes.sonido) alertaSonora();
+  alertaSonora(estado.ajustes.sonidoAviso);
   if (esNativa) return; // Android ya los mostró: están programados
   // Los propios siempre salen como notificación; los automáticos solo si KYZEN no está a la vista.
   for (const r of nuevos) if (document.hidden || r.clave.startsWith('p:')) notificar({ ...r, ruta: { nutricion: 'fitness', entrenar: 'fitness' }[r.destino] ?? r.destino });
@@ -90,7 +80,7 @@ let espera;
 export function programar() {
   clearTimeout(espera);
   if (!esNativa) return;
-  sincronizarNativo(sesion() ? programarAvisos(estado, new Date(), { enfoque: enfoqueActivo() }) : []);
+  sincronizarNativo(sesion() ? programarAvisos(estado, new Date(), { enfoque: enfoqueActivo() }) : [], estado.ajustes.sonidoAviso);
 }
 const programarPronto = () => { clearTimeout(espera); espera = setTimeout(programar, 700); };
 

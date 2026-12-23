@@ -1,9 +1,10 @@
 // Apuntes, recordatorios propios y Cápsula del Tiempo.
-import { estado, dia, darXP, nuevoId } from '../almacen.js';
+import { estado, dia, darXP, xpDe, nuevoId } from '../almacen.js';
 import { claveFecha, sumarDias } from '../logica/fechas.js';
 import { ETIQUETAS, REPETIR, buscarApuntes, capsulasListas, diasPara, proximaVez, aICS } from '../logica/apuntes.js';
 import { vistas, acciones, envios, cambios, cabecera, cambiar, pintar } from '../nucleo.js';
 import { $, esc, segmentos, opciones, abrirHoja, cerrarHoja, fechaCorta, toast, prepararAudio } from '../ui.js';
+import { permitido, contador } from './pro.js';
 import { avisosActivos } from '../permisos.js';
 import { esNativa, entregarArchivo } from '../nativo.js';
 
@@ -29,15 +30,15 @@ acciones['ap-pestana'] = (el) => { pestana = el.dataset.valor; pintar({ limpio: 
 
 // ---------- Apuntes ----------
 const itemsApuntes = () => buscarApuntes(estado.apuntes, consulta, etiqueta).map((a) => `<li class="fila"><button class="crece apunte" data-accion="editar-apunte" data-valor="${esc(a.id)}"><small>${esc(nombreEtiqueta(a.etiqueta))} · ${esc(fechaCorta(claveFecha(new Date(a.creado))))}</small><span class="respuesta">${esc(a.texto)}</span></button><button class="redondo" data-accion="borrar-apunte" data-valor="${esc(a.id)}" aria-label="Borrar apunte">✕</button></li>`).join('')
-  || `<li><p>${estado.apuntes.length ? 'Ningún apunte coincide.' : 'Tu primer apunte del día suma 10 XP.'}</p></li>`;
+  || `<li><p>${estado.apuntes.length ? 'Ningún apunte coincide.' : 'Tu primer apunte del día suma ' + xpDe(10) + ' XP.'}</p></li>`;
 const verApuntes = () => `<section class="tarjeta"><h2>Apunte rápido</h2><form data-enviar="apunte"><textarea id="ap-texto" name="texto" required maxlength="5000" aria-label="Tu apunte" placeholder="Una idea, algo que aprendiste, la lista del súper…"></textarea>
     <div class="fila"><select id="ap-etiqueta" name="etiqueta" class="crece" aria-label="Etiqueta">${opciones(PARES, 'personal')}</select><button class="boton principal">Guardar</button></div></form></section>
-  <section class="tarjeta"><h2>Mis apuntes</h2><div class="campos"><label>Buscar<input type="search" id="ap-buscar" value="${esc(consulta)}"></label><label>Etiqueta<select data-cambio="ap-filtro">${opciones([['', 'Todas'], ...PARES], etiqueta)}</select></label></div>
+  <section class="tarjeta"><div class="fila"><h2>Mis apuntes</h2>${contador('apuntes', estado.apuntes.length)}</div><div class="campos"><label>Buscar<input type="search" id="ap-buscar" value="${esc(consulta)}"></label><label>Etiqueta<select data-cambio="ap-filtro">${opciones([['', 'Todas'], ...PARES], etiqueta)}</select></label></div>
     <ul class="lista" id="lista-apuntes">${itemsApuntes()}</ul></section>`;
 document.addEventListener('input', (e) => { if (e.target.id === 'ap-buscar') { consulta = e.target.value; $('#lista-apuntes').innerHTML = itemsApuntes(); } });
 cambios['ap-filtro'] = (el) => { etiqueta = el.value; pintar(); };
 envios.apunte = (d) => {
-  if (!d.texto.trim()) return;
+  if (!d.texto.trim() || !permitido('apuntes', estado.apuntes.length)) return;
   const t = Date.now();
   cambiar(() => { estado.apuntes.push({ id: nuevoId(), texto: d.texto.trim(), etiqueta: d.etiqueta, creado: t, editado: t }); return darXP('apunte', 10); }, { mensaje: 'Apunte guardado', limpio: true });
 };
@@ -83,16 +84,17 @@ acciones['al-calendario'] = async (el) => {
 };
 
 // ---------- Cápsula del Tiempo ----------
+const selladas = () => estado.capsulas.filter((c) => !c.abierta && c.abre > claveFecha()).length;
 function verCapsulas() {
   const hoy = claveFecha();
   const l = [...estado.capsulas].sort((a, b) => a.abre.localeCompare(b.abre));
   return `<section class="tarjeta"><h2>💌 Carta a tu yo del futuro</h2><form data-enviar="capsula"><textarea id="cap-texto" name="texto" required maxlength="5000" style="min-height:150px" aria-label="Tu carta" placeholder="Hoy me siento… Dentro de unos meses quiero…"></textarea>
       <fieldset class="enlinea"><legend>¿Cuándo se abre?</legend>${[30, 60, 90].map((n) => `<label class="eleccion"><input type="radio" name="dias" value="${n}" ${n === 90 ? 'checked' : ''}>${n} días</label>`).join('')}</fieldset><button class="boton principal">Sellar cápsula</button></form>
     <small>Una vez sellada no podrás leerla ni cambiarla en la app hasta su fecha. Sí va incluida en tu respaldo.</small></section>
-  <section class="tarjeta"><h2>Mis cápsulas</h2><ul class="lista">${l.map((c) => { const lista = c.abierta || c.abre <= hoy; const n = diasPara(hoy, c.abre); return `<li class="fila"><div class="crece"><strong>${lista ? (c.abierta ? '📖' : '💌') : '🔒'} Escrita el ${esc(larga(c.creada))}</strong><br><small>${lista ? (c.abierta ? 'Abierta' : 'Lista para abrir') : `Se abre el ${esc(larga(c.abre))} · faltan ${n} ${n === 1 ? 'día' : 'días'}`}</small></div>${lista ? `<button class="boton" data-accion="abrir-capsula" data-valor="${esc(c.id)}">${c.abierta ? 'Leer' : 'Abrir'}</button>` : ''}<button class="redondo" data-accion="borrar-capsula" data-valor="${esc(c.id)}" aria-label="Borrar cápsula">✕</button></li>`; }).join('') || '<li><p>Escríbete algo que quieras recordar.</p></li>'}</ul></section>`;
+  <section class="tarjeta"><div class="fila"><h2>Mis cápsulas</h2>${contador('capsulas', selladas())}</div><ul class="lista">${l.map((c) => { const lista = c.abierta || c.abre <= hoy; const n = diasPara(hoy, c.abre); return `<li class="fila"><div class="crece"><strong>${lista ? (c.abierta ? '📖' : '💌') : '🔒'} Escrita el ${esc(larga(c.creada))}</strong><br><small>${lista ? (c.abierta ? 'Abierta' : 'Lista para abrir') : `Se abre el ${esc(larga(c.abre))} · faltan ${n} ${n === 1 ? 'día' : 'días'}`}</small></div>${lista ? `<button class="boton" data-accion="abrir-capsula" data-valor="${esc(c.id)}">${c.abierta ? 'Leer' : 'Abrir'}</button>` : ''}<button class="redondo" data-accion="borrar-capsula" data-valor="${esc(c.id)}" aria-label="Borrar cápsula">✕</button></li>`; }).join('') || '<li><p>Escríbete algo que quieras recordar.</p></li>'}</ul></section>`;
 }
 envios.capsula = (d) => {
-  if (!d.texto.trim()) return;
+  if (!d.texto.trim() || !permitido('capsulas', selladas())) return;
   const hoy = claveFecha();
   cambiar(() => { estado.capsulas.push({ id: nuevoId(), texto: d.texto.trim(), creada: hoy, abre: sumarDias(hoy, Number(d.dias)), abierta: false }); }, { mensaje: `Sellada por ${Number(d.dias)} días`, limpio: true });
 };

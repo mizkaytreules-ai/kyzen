@@ -1,0 +1,1 @@
+Fotos reales de referencia (webp). Autor, licencia y origen de cada una: js/datos/fotos-comida.js

@@ -1,7 +1,8 @@
 import { cuentas } from '../almacen.js';
 import { crearCuenta, entrar, entrarSinClave, entrarInvitado } from '../cuentas.js';
 import { vistas, acciones, envios, pintar } from '../nucleo.js';
-import { esc, logo, segmentos, toast } from '../ui.js';
+import { esc, segmentos, toast } from '../ui.js';
+import { logo } from '../logo.js';
 
 let modo = null; // 'crear' | 'entrar'
 
@@ -16,7 +17,7 @@ vistas.acceso = {
     const abiertos = cuentas.lista.filter((c) => !c.hash && !c.invitado);
     const invitado = cuentas.lista.find((c) => c.invitado);
     const m = modo ?? (conClave ? 'entrar' : 'crear');
-    return `<header class="portada">${logo(0, 104)}<h1>KYZEN</h1><p>Cada día es una oportunidad para evolucionar</p></header>
+    return `<header class="portada">${logo('hierro', 112)}<h1>KYZEN</h1><p>Cada día es una oportunidad para evolucionar</p></header>
     ${abiertos.map((c) => `<button class="boton principal" data-accion="abrir-perfil" data-valor="${esc(c.id)}">Continuar como ${esc(c.nombre)}</button>`).join('')}
     <section class="tarjeta">
       ${segmentos('modo-acceso', [['crear', 'Crear perfil'], ['entrar', 'Iniciar sesión']], m)}

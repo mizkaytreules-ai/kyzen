@@ -4,7 +4,7 @@ import { claveFecha, sumarDias, semanaDe } from '../js/logica/fechas.js';
 import { nivelDesdeXP, xpAcumulado, xpTotal, temaDeNivel, TEMAS } from '../js/logica/niveles.js';
 import { calcularRacha } from '../js/logica/racha.js';
 import { calcularMacros } from '../js/logica/nutricion.js';
-import { recomendaciones } from '../js/logica/mizaAI.js';
+import { recomendaciones } from '../js/logica/consejos.js';
 
 test('fecha local, cambio de año y febrero bisiesto', () => {
   assert.equal(claveFecha(new Date(2025, 0, 1, 23, 59)), '2025-01-01');

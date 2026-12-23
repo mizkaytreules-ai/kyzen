@@ -1,6 +1,7 @@
 // Utilidades de interfaz compartidas por todas las vistas.
 import { esNativa } from './nativo.js';
-export const VERSION_APP = '3.2.2'; // igual que VERSION en sw.js
+import { NOTAS, duracion } from './logica/sonidos.js';
+export const VERSION_APP = '4.0.0'; // igual que VERSION en sw.js
 export const $ = (sel, raiz = document) => raiz.querySelector(sel);
 export const $$ = (sel, raiz = document) => [...raiz.querySelectorAll(sel)];
 
@@ -20,20 +21,6 @@ const TRAZOS = {
   perfil: '<circle cx="12" cy="8" r="4"/><path d="M4.5 20c1-4 4-6 7.5-6s6.5 2 7.5 6"/>',
 };
 export const icono = (id) => `<svg class="icono" viewBox="0 0 24 24" aria-hidden="true">${TRAZOS[id]}</svg>`;
-
-/** Logotipo M1 con flecha ascendente. `rango` 0..5 añade detalle conforme se sube de tema. */
-export function logo(rango = 0, tam = 44) {
-  const extras = [
-    '',
-    '<path class="l-tenue" d="M10 57h44"/>',
-    '<path class="l-tenue" d="M10 57h44M16 61h32"/>',
-    '<path class="l-tenue" d="M32 2l26 15v30L32 62 6 47V17z"/>',
-    '<path class="l-tenue" d="M32 2l26 15v30L32 62 6 47V17z"/><path class="l-relleno" d="M32 5l2 4 4 .5-3 3 .8 4.3L32 14.7l-3.8 2.1.8-4.3-3-3 4-.5z"/>',
-    '<path class="l-tenue" d="M32 2l26 15v30L32 62 6 47V17zM6 17l26 9 26-9M32 26v36M32 2v24"/><path class="l-relleno" d="M32 5l2 4 4 .5-3 3 .8 4.3L32 14.7l-3.8 2.1.8-4.3-3-3 4-.5z"/>',
-  ];
-  return `<svg class="logo" width="${tam}" height="${tam}" viewBox="0 0 64 64" role="img" aria-label="Logotipo M1 de KYZEN">
-    ${extras[rango]}<path class="l-m" d="M13 48V24l11 13 11-13v24"/><path class="l-uno" d="M47 48V20M40 27l7-8 7 8"/></svg>`;
-}
 
 let ocultar;
 export function toast(mensaje, tipo = '') {
@@ -67,18 +54,25 @@ export function prepararAudio() {
   if (esNativa) return; // la app no lo exige, y un audio abierto sin sonar gasta batería
   try { audio ??= new AudioContext(); if (audio.state === 'suspended') audio.resume(); } catch { audio = null; }
 }
-export function alertaSonora() {
-  navigator.vibrate?.([200, 100, 200]);
-  if (esNativa) try { audio = new AudioContext(); const este = audio; setTimeout(() => este.close(), 1500); } catch { return; }
+/** Suena el aviso elegido: 'campana', 'pulso' o 'silencio' (que no suena ni vibra). */
+export function alertaSonora(tipo = 'campana') {
+  if (!NOTAS[tipo]) return;
+  navigator.vibrate?.(tipo === 'pulso' ? [90, 60, 90, 60, 220] : [200, 100, 200]);
+  if (esNativa) try { audio = new AudioContext(); const este = audio; setTimeout(() => este.close(), duracion(tipo) * 1000 + 500); } catch { return; }
   if (!audio) return;
-  [0, 0.25, 0.5].forEach((t, i) => {
+  for (const [t, frecuencia, dura, volumen] of NOTAS[tipo]) {
     const o = audio.createOscillator();
     const g = audio.createGain();
-    o.frequency.value = i === 2 ? 1175 : 880;
-    g.gain.setValueAtTime(0.25, audio.currentTime + t);
-    g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + t + 0.22);
+    const inicio = audio.currentTime + t;
+    o.frequency.value = frecuencia;
+    g.gain.setValueAtTime(volumen, inicio);
+    g.gain.exponentialRampToValueAtTime(0.001, inicio + dura);
     o.connect(g).connect(audio.destination);
-    o.start(audio.currentTime + t);
-    o.stop(audio.currentTime + t + 0.23);
-  });
+    o.start(inicio);
+    o.stop(inicio + dura + 0.01);
+  }
 }
+
+/** Botón a un tutorial de YouTube. Se abre fuera de KYZEN: es lo único que necesita internet. */
+export const botonVideo = (texto, [id, canal, parecida], busqueda) => `<div class="video"><a class="boton enlazado" href="https://www.youtube.com/watch?v=${id}" target="_blank" rel="noopener">▶ ${esc(texto)}</a>
+  <small>${parecida ? 'Es de una receta parecida. ' : ''}YouTube · ${esc(canal)}. Necesita internet. <a href="https://www.youtube.com/results?search_query=${encodeURIComponent(busqueda)}" target="_blank" rel="noopener">¿No abre? Buscar otro</a></small></div>`;

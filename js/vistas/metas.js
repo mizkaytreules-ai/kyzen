@@ -4,27 +4,28 @@ import { claveFecha, sumarDias } from '../logica/fechas.js';
 import { estadoMeta } from '../logica/metas.js';
 import { acciones, envios, cambiar, pintar } from '../nucleo.js';
 import { esc, barra, fechaCorta, abrirHoja, cerrarHoja, toast } from '../ui.js';
+import { permitido, contador } from './pro.js';
 import { entregarArchivo } from '../nativo.js';
 import { pedirFoto, guardarFoto, leerFoto, fotosDe, borrarFoto } from '../fotos.js';
 
-const MAXIMO = 3;
+const MAXIMO = 50;
 const RITMO = { lista: '🏆 Lograda', vencida: 'Terminó el plazo', bien: 'Vas a buen ritmo', atrasada: 'Toca acelerar' };
 const lineas = (t) => String(t).split('\n').map((x) => x.trim().slice(0, 120)).filter(Boolean).slice(0, 20);
 
 export function tarjetaMetas() {
   const hoy = claveFecha();
-  return `<section class="tarjeta todo" id="metas"><div class="fila"><h2>🎯 Metas a 90 días</h2><span class="chip">${estado.metas.length} de ${MAXIMO}</span></div>
+  return `<section class="tarjeta todo" id="metas"><div class="fila"><h2>🎯 Metas a 90 días</h2>${contador('metas', estado.metas.length)}</div>
     ${estado.metas.length ? `<div class="metas">${estado.metas.map((m) => { const e = estadoMeta(m, hoy); return `<article class="meta"><div class="fila"><div class="crece"><h3>${esc(m.titulo)}</h3><small>${RITMO[e.ritmo]}${e.ritmo === 'lista' || e.ritmo === 'vencida' ? '' : ` · día ${e.dia} de 90, quedan ${e.quedan}`}</small></div><span class="numero grande">${e.pct}%</span></div>
       ${barra(e.pct, `Avance de ${m.titulo}`)}
       <ul class="lista">${m.hitos.map((h) => `<li class="fila"><button class="check crece" data-accion="hito" data-valor="${esc(h.id)}" data-meta="${esc(m.id)}" aria-pressed="${h.hecho}">${esc(h.texto)}</button><button class="redondo" style="background:none" data-accion="quitar-hito" data-valor="${esc(h.id)}" data-meta="${esc(m.id)}" aria-label="Quitar ${esc(h.texto)}">✕</button></li>`).join('') || '<li><small>Agrega pasos para medir tu avance real.</small></li>'}</ul>
       <form data-enviar="hito" class="fila"><input type="hidden" name="meta" value="${esc(m.id)}"><input class="crece" id="hito-${esc(m.id)}" name="texto" required maxlength="120" placeholder="Siguiente paso" aria-label="Nuevo paso de ${esc(m.titulo)}"><button class="boton">Agregar</button></form>
-      <button class="enlace" data-accion="quitar-meta" data-valor="${esc(m.id)}">Quitar meta</button></article>`; }).join('')}</div>` : '<p>Elige hasta 3 metas grandes y divídelas en pasos pequeños. El porcentaje sale de los pasos que completes.</p>'}
+      <button class="enlace" data-accion="quitar-meta" data-valor="${esc(m.id)}">Quitar meta</button></article>`; }).join('')}</div>` : '<p>Elige una meta grande y divídela en pasos pequeños. El porcentaje sale de los pasos que completes.</p>'}
     ${estado.metas.length < MAXIMO ? '<button class="boton principal" data-accion="nueva-meta">+ Nueva meta</button>' : ''}</section>`;
 }
-acciones['nueva-meta'] = () => abrirHoja('Nueva meta a 90 días', `<form data-enviar="meta"><label>¿Qué quieres lograr?<input id="m-titulo" name="titulo" required maxlength="80" placeholder="Correr 5 km sin parar"></label>
+acciones['nueva-meta'] = () => permitido('metas', estado.metas.length) && abrirHoja('Nueva meta a 90 días', `<form data-enviar="meta"><label>¿Qué quieres lograr?<input id="m-titulo" name="titulo" required maxlength="80" placeholder="Correr 5 km sin parar"></label>
   <label>Pasos, uno por línea<textarea id="m-hitos" name="hitos" maxlength="2500" style="min-height:130px" placeholder="Correr 1 km&#10;Correr 3 km&#10;Correr 5 km"></textarea></label><button class="boton principal">Empezar mis 90 días</button><small>Termina el ${esc(fechaCorta(sumarDias(claveFecha(), 89), { day: 'numeric', month: 'long', year: 'numeric' }))}.</small></form>`);
 envios.meta = (d) => {
-  if (!d.titulo.trim() || estado.metas.length >= MAXIMO) return;
+  if (!d.titulo.trim() || estado.metas.length >= MAXIMO || !permitido('metas', estado.metas.length)) return;
   cerrarHoja();
   const inicio = claveFecha();
   cambiar(() => { estado.metas.push({ id: nuevoId(), titulo: d.titulo.trim(), inicio, fin: sumarDias(inicio, 89), hitos: lineas(d.hitos).map((texto) => ({ id: nuevoId(), texto, hecho: false })) }); }, { mensaje: 'Meta creada' });

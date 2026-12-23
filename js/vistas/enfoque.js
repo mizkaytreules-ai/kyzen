@@ -1,5 +1,5 @@
 // Modo Enfoque / Batalla: sesión de concentración que sobrevive a recargas.
-import { estado, dia, darXP, guardar, sesion } from '../almacen.js';
+import { estado, dia, darXP, xpDe, guardar, sesion } from '../almacen.js';
 import { acciones, cambiar, pintar, iniciarReloj, detenerReloj } from '../nucleo.js';
 import { esc, segmentos, toast } from '../ui.js';
 import { sonarAmbiente, callarAmbiente } from '../ambiente.js';
@@ -25,7 +25,7 @@ export function tarjetaEnfoque() {
   return `<section class="tarjeta batalla ${activa ? 'activa' : ''}" id="enfoque"><div class="fila"><h2>⚔️ Modo Enfoque / Batalla</h2><span class="chip">Hoy: ${dia().enfoque} min</span></div>
     ${activa ? `<p><strong>En batalla: ${esc(TIPOS.find(([t]) => t === activa.tipo)[1])}, ${activa.minutos} min.</strong> Deja el teléfono boca arriba y vuelve a lo tuyo.</p>` : `${segmentos('batalla-tipo', TIPOS, tipo)}${segmentos('batalla-minutos', [[25, '25 min'], [45, '45 min'], [60, '60 min']], minutos)}`}
     ${segmentos('batalla-ambiente', AMBIENTES, estado.ajustes.ambiente)}
-    ${activa ? '<button class="boton" data-accion="rendirse">Terminar antes (sin XP)</button>' : `<button class="boton principal" data-accion="batallar">Empezar${hechos < TOPE ? ` · +${XP_SESION} XP al completar` : ''}</button>`}
+    ${activa ? '<button class="boton" data-accion="rendirse">Terminar antes (sin XP)</button>' : `<button class="boton principal" data-accion="batallar">Empezar${hechos < TOPE ? ` · +${xpDe(XP_SESION)} XP al completar` : ''}</button>`}
     <small>${hechos >= TOPE ? 'Ya ganaste el XP de enfoque de hoy. Puedes seguir, pero descansa.' : 'El sonido se genera en tu dispositivo, sin internet.'}</small></section>`;
 }
 acciones['batalla-tipo'] = (el) => { tipo = el.dataset.valor; pintar(); };

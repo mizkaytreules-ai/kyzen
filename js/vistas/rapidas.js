@@ -1,5 +1,5 @@
 // Rutinas rápidas guiadas: movilidad, HIIT y core.
-import { estado, darXP } from '../almacen.js';
+import { estado, darXP, xpDe } from '../almacen.js';
 import { RAPIDAS } from '../datos/rapidas.js';
 import { claveFecha } from '../logica/fechas.js';
 import { acciones, cambiar, pintar, marcarHabito, iniciarReloj, detenerReloj } from '../nucleo.js';
@@ -15,11 +15,13 @@ export function tarjetaRapidas() {
     <ul class="lista">${l.map((r) => `<li><button class="enlace" style="width:100%" data-accion="rapida" data-valor="${esc(r.id)}">${esc(r.icono)} ${esc(r.nombre)}<br><small>${r.minutos} min · ${r.pasos.length} ejercicios · sin material</small></button></li>`).join('')}</ul></section>`;
 }
 acciones['rapida-tipo'] = (el) => { tipo = el.dataset.valor; pintar(); };
+/** La opción más breve y suave que respeta sus cuidados: basta para un día en Modo Supervivencia. */
+export const rapidaCorta = () => RAPIDAS.filter((r) => r.tipo === 'movilidad' && !r.evita.some((x) => estado.perfil.restricciones.includes(x))).reduce((a, b) => (b.minutos < a.minutos ? b : a));
 const buscar = (id) => RAPIDAS.find((r) => r.id === id);
 acciones.rapida = (el) => {
   const r = buscar(el.dataset.valor);
   abrirHoja(r.nombre, `<span class="chip">${r.minutos} min · guiada con sonido</span><ol class="tecnica">${r.pasos.map((p) => `<li><strong>${esc(p.nombre)}</strong> · ${p.segundos} s<br><small>${esc(p.nota)}</small></li>`).join('')}</ol>
-    <p class="aviso">${AVISO[r.tipo]}</p><button class="boton principal" data-accion="empezar-rapida" data-valor="${esc(r.id)}">Empezar · +${XP} XP al terminar</button>`);
+    <p class="aviso">${AVISO[r.tipo]}</p><button class="boton principal" data-accion="empezar-rapida" data-valor="${esc(r.id)}">Empezar · +${xpDe(XP)} XP al terminar</button>`);
 };
 acciones['empezar-rapida'] = (el) => {
   const r = buscar(el.dataset.valor);

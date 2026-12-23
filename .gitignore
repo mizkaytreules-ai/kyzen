@@ -6,3 +6,5 @@ movil/www/
 *.p12
 *.jks
 *.keystore
+
+pruebas/*.local

@@ -10,7 +10,7 @@
 - **Nada falso.** No mostrar rachas, XP ni datos de ejemplo como si fueran reales.
 - Fechas siempre locales (`YYYY-MM-DD`), nunca `toISOString()` para obtener el día.
 - Todo texto escrito por el usuario o importado se escapa con `esc()` antes de ir a `innerHTML`.
-- La API key de Gemini nunca se exporta en el respaldo.
+- **Cero APIs externas.** Ni chats ni claves: Gemini, "Generar rutinas" y "Buscar actualización" se eliminaron en la v4 y no deben volver. Si algo de abajo los menciona, manda la sección v4.
 
 ## Equipo
 Claude planifica, revisa y prueba en navegador real. Codex (`/codex:rescue`) escribe código pesado según el contrato de abajo.
@@ -134,3 +134,26 @@ Cualquier campo de un día puede faltar: la lógica debe tolerarlo.
 - Ningún `AudioContext` queda abierto sin sonar en la app: gasta batería.
 - `movil/android/.../Barras.java` es el único código Java propio: pinta tras las barras del sistema el fondo del tema.
 - Las imágenes de `descargar.html` están en `descarga/` y usan datos de ejemplo (la página lo dice). No van en `sw.js`.
+
+## Versión 4: rangos de fuerza, KYZEN PRO y medios (contrato; manda sobre lo anterior)
+- **Eliminado:** `generarRutina`, `rutinaMinima` (no hay generadores de rutinas; quedan las Rutinas rápidas escritas a mano), Gemini (`ajustes.geminiKey|geminiModelo` se borran al normalizar), funciones por nivel `records` y `gemini`. `js/logica/mizaAI.js` ahora es `js/logica/consejos.js` (misma función `recomendaciones`).
+- Estado `version: 5`. Nuevos: `fuerza: { elegidos: [ids, máx. 3] }` (los que se rankean en Gratis), `super: [{ id, nombre, hecho }]`, `dias[f].escudo: bool`, `dias[f].usos: { analisis: n, alacena: n }`, `ajustes.sonidoAviso: 'campana'|'pulso'|'silencio'` (sustituye a `ajustes.sonido`). Series: igual que antes; `peso` = kg de la barra o máquina, kg de **cada** mancuerna, o lastre extra en ejercicios corporales (0 = sin lastre).
+- **PRO es del dispositivo**, no de la cuenta ni del respaldo: `cuentas.pro: null|{ desde:'YYYY-MM-DD' }`. Sin servidor no se puede verificar un pago ni vencer una suscripción: decirlo al dueño, no fingirlo. El código se guarda solo como huella SHA-256; el código en claro nunca se versiona (repositorio público): las pruebas lo leen de `KYZEN_CODIGO` o de `pruebas/codigo-pro.local` (ignorado por git).
+- Al pasar de PRO a Gratis, o si ya se tenía más que el límite: **nada se borra ni se oculta**; solo no se puede agregar más.
+- `js/datos/estandares.js`: `ESTANDARES` = `{ [ejercicioId]: { base, elite, fraccion, unidad:'total'|'mancuerna'|'corporal' } }` para **todos** los EJERCICIOS. Relación fuerza/peso corporal de un hombre adulto: `base` = Hierro I, `elite` = Élite KYZEN (≈ nivel élite de tablas públicas de fuerza). `fraccion` = parte del peso corporal que se mueve (lagartija ≈ 0.64, dominada 1, externos 0).
+- `js/logica/rangos.js` (puro):
+  - `RANGOS` = 9 `{ id, nombre, color }` en orden: hierro, bronce, plata, oro, platino, esmeralda, diamante, campeon, elite ("Élite KYZEN"). `GRUPOS_FUERZA` = `[{ id, nombre, de:[grupos de ejercicios.js] }]`: pecho, espalda, hombros, brazos (Bíceps, Tríceps), piernas (Piernas, Glúteos), core.
+  - Escalones 0..24: Hierro I=0, II=1, III=2, Bronce I=3 … Campeón III=23, Élite=24 (sin división). I es la más baja. `desdePuntaje(p)` → `{ puntaje, escalon, rango, division, nombre:'Oro II' }` (`puntaje` continuo 0..24, escalón = piso).
+  - `e1rm(peso, reps)`: Epley, con 1 rep = peso. Carga externa: reps topadas a 20; corporal: a 100.
+  - `evaluar({ ejercicioId, peso, reps, series = 1 }, perfil)` → `null` si falta `perfil.peso`, el ejercicio o los datos son inválidos; si no `{ ...desdePuntaje, fuerza /* kg 1RM estimado, con peso corporal incluido si aplica */, siguiente: null|{ nombre, kg /* que faltan con esas reps, redondeado hacia arriba a 0.5 */, reps /* que faltan con ese peso, null si no alcanza con el tope */ } }`. Cada serie extra suma 1 % a la fuerza, máximo 4 %. Umbral del escalón i: `base + (elite - base) * (i/24)^1.15`, por factor de sexo (mujer ≈ 0.62 tren superior, 0.75 inferior, 0.7 core; 'otro' = promedio). Sumar `siguiente.kg` o `siguiente.reps` debe alcanzar de verdad el siguiente escalón.
+  - `mejorMarca(entrenos, ejercicioId, perfil)` → `{ ...evaluar, ejercicioId, peso, reps, series, fecha }|null` (series = las de ese día con e1rm ≥ 95 % de la mejor).
+  - `historialDe(entrenos, ejercicioId)` → `[{ fecha, series:[{peso,reps,rpe}], mejor:{peso,reps}, e1rm, volumen }]` por fecha ascendente, uniendo entrenos del mismo día.
+  - `rangosDe(estado, permitidos = null)` → `{ ejercicios:[mejorMarca… de mayor a menor], grupos:[6 × { id, nombre, puntaje|null, rango|null, division, nombreRango, mejor|null }], global: null|{ ...desdePuntaje, registrados, siguiente: null|{ nombre, grupo /* nombre */, ejercicioId|null, kg|null, reps|null } } }`. Grupo = su mejor ejercicio. Global = promedio de los 3 mejores grupos (los que falten para 3 valen 0): registrar más o activar PRO nunca baja el rango. `siguiente` propone un grupo sin registro si hay menos de 3 (ejercicioId null); si no, lo que le falta al más bajo de esos 3 para su próxima división. `permitidos` = lista de ids que cuentan.
+  - `comparativa(grupos)` → `[{ titulo, a:{nombre,puntaje}, b:{nombre,puntaje}, texto }]`: empuje/jalón (pecho+hombros contra espalda) y superior/inferior; solo si ambos lados tienen registro.
+- `js/logica/pro.js` (puro):
+  - `PLANES` = `[{ id:'semanal', nombre:'Semanal', precio:39, periodo:'semana' }, { id:'mensual', nombre:'Mensual', precio:99, periodo:'mes' }, { id:'anual', nombre:'Anual', precio:699, periodo:'año', etiqueta:'Más popular / Ahorra 40%' }]`; `LIMITES` = `{ habitos:5, analisis:3, alacena:3, rankeados:3, metas:1, capsulas:1 /* selladas a la vez */, apuntes:20 }`; `MULTIPLICADOR = 1.5`, `ESCUDOS_MES = 2`.
+  - `puede(tipo, usados, pro)` → bool · `xpConPlan(xp, pro)` → entero (redondeo normal) · `escudosUsados(dias, mes /* 'YYYY-MM' */)` · `normalizarCodigo(t)` (mayúsculas, sin espacios, guiones raros → '-') · `codigoValido(t)` → Promise<bool> contra `HUELLA_CODIGO` con `crypto.subtle`.
+  - `escudosPorAplicar(dias, hoy, desde)` → fechas perdidas entre el último día activo y ayer que se cubren con escudos: solo si había racha, todas son ≥ `desde` y alcanzan los escudos del mes de cada fecha para cubrir el hueco completo; si no, `[]`.
+- `js/logica/racha.js`: un día con `escudo:true` sin XP ni descarga conserva la racha pero **no** suma.
+- `js/logica/super.js`: `agregarAlSuper(lista, textos, estado, crearId)` → lista nueva sin repetidos (sin acentos ni mayúsculas) y sin lo que ya está en `alimentacion.despensa` (usa `reconocer` de comida.js); `textoSuper(lista, fecha)` → texto para compartir con ☐/☑.
+- Figuras (`js/figuras.js`), logo (`js/logo.js`), silueta (`js/silueta.js`) y enlaces de video (`js/datos/videos.js`) son de Claude. Fotos de platillos en `comidas/` con sus créditos en `js/datos/fotos-comida.js`: son fotos reales de referencia con licencia libre, siempre con autor y licencia a la vista.

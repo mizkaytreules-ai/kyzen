@@ -37,7 +37,7 @@
 
     <!-- Permissions -->
 
-    <!-- Solo para Gemini (opcional) y el botón de actualización: KYZEN funciona sin internet. -->
+    <!-- KYZEN funciona sin internet y no usa servicios externos; el WebView de Capacitor necesita declararlo. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />

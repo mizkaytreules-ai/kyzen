@@ -1,8 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { MODOS, BONO_GUERRA, habitoDelDia } from '../js/logica/energia.js'
-import { generarRutina, rutinaMinima } from '../js/logica/entrenos.js'
-import { EJERCICIOS } from '../js/datos/ejercicios.js'
 import { calcularMacros } from '../js/logica/nutricion.js'
 import { descubrimientos } from '../js/logica/espejo.js'
 import { sumarDias } from '../js/logica/fechas.js'
@@ -24,51 +22,6 @@ test('otro usa la constante promedio de Mifflin', () => {
   const perfil = { peso: 70, edad: 30, estatura: 172, sexo: 'otro' }
   assert.equal(calcularMacros(perfil).kcal, Math.round((700 + 1075 - 150 - 78) * 1.55))
 })
-
-const vetos = { rodilla: ['sentadilla', 'desplante'], hombro: ['vertical', 'inclinado', 'frances'], espalda: ['bisagra'] }
-const catalogo = new Map(EJERCICIOS.map(e => [e.id, e]))
-const alimentos = ['vegetariana', 'sin-lacteos', 'sin-gluten', 'sin-cacahuate', 'sin-mariscos']
-const combinaciones = Array.from({ length: 32 }, (_, n) => alimentos.filter((_, i) => n & (1 << i)))
-for (let n = 0; n < 8; n++) {
-  const restricciones = Object.keys(vetos).filter((_, i) => n & (1 << i))
-  const prohibidos = restricciones.flatMap(r => vetos[r])
-  test('rutinas con restricciones físicas: ' + (restricciones.join(', ') || 'ninguna'), () => {
-    for (const semilla of [0, 'lunes', 'sábado', 12345]) {
-      const minima = rutinaMinima({ restricciones, semilla })
-      assert.equal(minima.length, 3)
-      assert.equal(new Set(minima.map(r => catalogo.get(r.ejercicioId).grupo)).size, 3)
-      for (const { ejercicioId, ...carga } of minima) {
-        const e = catalogo.get(ejercicioId)
-        assert.equal(e.equipo, 'corporal')
-        assert.ok(!['dominada', 'remo-invertido', 'curl-femoral-deslizante', 'lagartija-con-pies-elevados'].includes(e.id))
-        assert.ok(!prohibidos.includes(e.patron))
-        assert.deepEqual(carga, { series: 1, reps: 10, descanso: 30 })
-      }
-      for (const entorno of ['gym', 'casa']) for (const minutos of [20, 40, 60]) {
-        for (const enfoque of ['superior', 'inferior', 'completo']) for (const soloCorporal of [true, false]) {
-          const opciones = { restricciones, semilla, entorno, minutos, enfoque, soloCorporal }
-          const rutina = generarRutina(opciones)
-          if (semilla === 0) {
-            for (const comida of combinaciones) {
-              const mezcla = [...restricciones, ...comida]
-              assert.deepEqual(generarRutina({ ...opciones, restricciones: mezcla }), rutina)
-              assert.deepEqual(rutinaMinima({ semilla, restricciones: mezcla }), minima)
-            }
-          }
-          assert.ok(rutina.length)
-          assert.ok(rutina.reduce((s, r) => s + r.series * (60 + r.descanso), 0) <= minutos * 60)
-          for (const { ejercicioId } of rutina) {
-            const e = catalogo.get(ejercicioId)
-            assert.ok(!prohibidos.includes(e.patron))
-            if (soloCorporal) assert.equal(e.equipo, 'corporal')
-            if (entorno === 'casa') assert.notEqual(e.equipo, 'gym')
-            if (enfoque !== 'completo') assert.equal(['Piernas', 'Glúteos'].includes(e.grupo), enfoque === 'inferior')
-          }
-        }
-      }
-    }
-  })
-}
 
 const hoy = '2026-01-05'
 const fecha = i => sumarDias(hoy, -i)

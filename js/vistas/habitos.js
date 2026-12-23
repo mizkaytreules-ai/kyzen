@@ -1,8 +1,9 @@
-import { estado, dia, darXP, quitarXP, nuevoId } from '../almacen.js';
+import { estado, dia, darXP, quitarXP, nuevoId, xpDe } from '../almacen.js';
 import { claveFecha, semanaDe, sumarDias } from '../logica/fechas.js';
 import { vistas, acciones, envios, PILARES, cabecera, pintar, cambiar, marcarHabito, iniciarReloj } from '../nucleo.js';
 import { tarjetaEnfoque } from './enfoque.js';
 import { accesoApuntes } from './apuntes.js';
+import { permitido, contador } from './pro.js';
 import { esc, num, opciones, fechaCorta, abrirHoja, cerrarHoja } from '../ui.js';
 
 let desfase = 0; // semanas respecto a la actual
@@ -18,8 +19,8 @@ vistas.habitos = {
     const hechos = estado.habitos.reduce((n, h) => n + semana.filter((f) => estado.dias[f]?.habitos?.[h.id] === 'hecho').length, 0);
     return `${cabecera('Hábitos', 'Modo guerra y descanso')}
     <section class="tarjeta"><div class="fila"><button class="redondo" data-accion="semana" data-valor="-1" aria-label="Semana anterior">‹</button><div style="text-align:center"><h2>${esc(fechaCorta(semana[0]))} – ${esc(fechaCorta(semana[6]))}</h2><small>${hechos} completados</small></div><button class="redondo" data-accion="semana" data-valor="1" aria-label="Semana siguiente" ${desfase >= 0 ? 'disabled' : ''}>›</button></div>
-      <small>Toca un día: ✓ completado, – saltado, vacío pendiente.</small>
-      <ul class="lista">${estado.habitos.map((h) => `<li><div class="fila"><strong>${esc(h.icono)} ${esc(h.nombre)}</strong><span class="fila" style="gap:4px"><small>+${h.xp} XP</small><button class="redondo" style="background:none" data-accion="quitar-habito" data-valor="${esc(h.id)}" aria-label="Quitar ${esc(h.nombre)}">✕</button></span></div>
+      <div class="fila"><small>Toca un día: ✓ completado, – saltado, vacío pendiente.</small>${contador('habitos', estado.habitos.length)}</div>
+      <ul class="lista">${estado.habitos.map((h) => `<li><div class="fila"><strong>${esc(h.icono)} ${esc(h.nombre)}</strong><span class="fila" style="gap:4px"><small>+${xpDe(h.xp)} XP</small><button class="redondo" style="background:none" data-accion="quitar-habito" data-valor="${esc(h.id)}" aria-label="Quitar ${esc(h.nombre)}">✕</button></span></div>
         <div class="semana">${semana.map((f, i) => { const e = estado.dias[f]?.habitos?.[h.id]; return `<button class="${e ?? ''} ${f === hoy ? 'hoy' : ''}" data-accion="habito-dia" data-valor="${esc(h.id)}" data-fecha="${f}" ${f > hoy ? 'disabled' : ''} aria-label="${esc(h.nombre)}, ${esc(fechaCorta(f))}: ${{ hecho: 'completado', saltado: 'saltado' }[e] ?? 'pendiente'}">${LETRAS[i]}<b>${SIGNO[e] ?? '·'}</b></button>`; }).join('')}</div></li>`).join('')}</ul>
       <details id="nuevo-habito"><summary>+ Agregar hábito</summary><form data-enviar="habito"><label>Nombre<input id="h-nombre" name="nombre" required maxlength="60" placeholder="Dormir 8 horas"></label><div class="campos"><label>Icono<input id="h-icono" name="icono" maxlength="8" value="⭐"></label><label>XP<select id="h-xp" name="xp">${opciones([[20, '20 · sencillo'], [30, '30 · medio'], [40, '40 · exigente']], 20)}</select></label><label>Pilar<select id="h-pilar" name="pilar">${opciones(PILARES, 'mental')}</select></label></div><button class="boton principal">Agregar</button></form></details>
     </section>
@@ -30,7 +31,7 @@ vistas.habitos = {
       ${d.sueno === null ? '' : `<p class="aviso">${d.sueno >= 8 ? `${num(d.sueno, 1)} h: buen descanso.` : d.sueno >= 7 ? `${num(d.sueno, 1)} h: suficiente. Intenta acercarte a 8.` : `${num(d.sueno, 1)} h: fue poco. Baja la intensidad hoy y acuéstate antes.`}</p>`}
       <h2>Pausa activa</h2>
       <button class="boton" data-accion="pausa">Iniciar pausa · 5 min</button>
-      <small>Pausas activas hoy: ${d.pausas}. Camina, estira cuello y cadera, mira lejos. Las 3 primeras suman 5 XP.</small>
+      <small>Pausas activas hoy: ${d.pausas}. Camina, estira cuello y cadera, mira lejos. Las 3 primeras suman ${xpDe(5)} XP.</small>
       <h2>Día de descarga</h2>
       <p>Reposar también es entrenar. Tu racha se mantiene aunque hoy no completes hábitos.</p>
       <button class="boton ${d.descarga ? '' : 'principal'}" data-accion="descarga" aria-pressed="${d.descarga}">${d.descarga ? '✓ Hoy es descarga · Cancelar' : 'Activar Día de Descarga / Reposar'}</button>
@@ -45,7 +46,7 @@ acciones['habito-dia'] = (el) => {
   cambiar(() => marcarHabito(id, siguiente === undefined ? 'hecho' : siguiente, fecha));
 };
 envios.habito = (d) => {
-  if (!d.nombre.trim()) return;
+  if (!d.nombre.trim() || !permitido('habitos', estado.habitos.length)) return;
   cambiar(() => { estado.habitos.push({ id: nuevoId(), nombre: d.nombre.trim(), icono: d.icono.trim() || '⭐', xp: Number(d.xp), pilar: d.pilar }); }, { mensaje: 'Hábito agregado', limpio: true });
 };
 acciones['quitar-habito'] = (el) => {

@@ -42,12 +42,12 @@ acciones['permiso-camara'] = async () => {
 /** Muestra una notificación del sistema. Devuelve false si no hay permiso o el navegador no pudo tras dos intentos. */
 export async function notificar({ titulo, texto, clave, ruta = '' }) {
   if (!avisosActivos()) return false;
-  if (esNativa) return avisarYa({ titulo, texto, ruta }).then(() => true, () => false);
+  if (esNativa) return avisarYa({ titulo, texto, ruta, sonido: estado.ajustes.sonidoAviso }).then(() => true, () => false);
   if (!('serviceWorker' in navigator)) return false;
   for (let intento = 0; intento < 2; intento++) {
     try {
       const s = await Promise.race([navigator.serviceWorker.ready, new Promise((_, mal) => { setTimeout(() => mal(new Error('sin service worker')), 15000); })]);
-      await s.showNotification(titulo, { body: texto, icon: 'iconos/icono-192.png', badge: 'iconos/icono-192.png', tag: clave, renotify: true, vibrate: [200, 100, 200], data: { ruta } });
+      await s.showNotification(titulo, { body: texto, icon: 'iconos/icono-192.png', badge: 'iconos/icono-192.png', tag: clave, renotify: true, ...(estado.ajustes.sonidoAviso === 'silencio' ? { silent: true } : { vibrate: [200, 100, 200] }), data: { ruta } });
       return true;
     } catch { await new Promise((ok) => { setTimeout(ok, 1500); }); }
   }

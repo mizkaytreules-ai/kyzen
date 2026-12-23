@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Descargar KYZEN para Android</title>
-  <meta name="description" content="KYZEN: hábitos, entrenamiento, comida y metas en una sola app. Gratis, sin anuncios y sin internet.">
+  <meta name="description" content="KYZEN: rangos de fuerza, hábitos, comida y metas en una sola app. Gratis para empezar, sin anuncios y sin internet.">
   <meta name="theme-color" content="#6d3fe0">
   <meta property="og:title" content="KYZEN para Android">
-  <meta property="og:description" content="Cada día es una oportunidad para evolucionar. Gratis y sin anuncios.">
+  <meta property="og:description" content="Cada día es una oportunidad para evolucionar. Gratis para empezar y sin anuncios.">
   <meta property="og:image" content="https://mizkaytreules-ai.github.io/kyzen/iconos/icono-512.png">
   <link rel="icon" href="iconos/icono.svg" type="image/svg+xml">
   <style>
@@ -26,9 +26,9 @@
     section { padding-block: 56px !important; }
     .junta { padding-top: 0 !important; }
 
-    .portada { background: linear-gradient(135deg, #8f63f7, #5426c4); color: #fff; padding: max(22px, env(safe-area-inset-top)) 0 0; overflow: hidden; }
+    .portada { background: linear-gradient(140deg, #170c38, #43208f); color: #fff; padding: max(22px, env(safe-area-inset-top)) 0 0; overflow: hidden; }
     .marca { display: flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: .12em; }
-    .marca svg { width: 46px; }
+    .marca svg { width: 56px; height: auto; }
     .heroe { display: grid; gap: 36px; padding: 36px 0 0; }
     .heroe p { color: #efe8ff; font-size: 1.12rem; max-width: 34em; margin: 18px 0 26px; }
     .boton { display: inline-flex; align-items: center; justify-content: center; gap: 12px; min-height: 60px; padding: 12px 28px; border-radius: 18px; background: #fff; color: #4a1fb3; font-weight: 750; font-size: 1.12rem; text-decoration: none; }
@@ -74,11 +74,21 @@
 <body>
   <header class="portada">
     <div class="ancho">
-      <div class="marca"><svg viewBox="8 14 50 38" fill="none" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path stroke="#fff" d="M13 48V24l11 13 11-13v24"/><path stroke="#dccbff" d="M47 48V20M40 27l7-8 7 8"/></svg>KYZEN</div>
+      <div class="marca"><svg class="logo g8" data-rango="elite" width="56" height="56" viewBox="-1 -3 66 66" aria-hidden="true">
+    <defs><linearGradient id="lg0p" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#122a4a"/><stop offset="1" stop-color="#0a0620"/></linearGradient>
+    <linearGradient id="lg0b" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#a8f6ff"/><stop offset="1" stop-color="#ff7ecb"/></linearGradient>
+    <linearGradient id="lg0t" x1=".15" y1="1" x2=".85" y2="0"><stop stop-color="#d58bff"/><stop offset=".5" stop-color="#c9f7ff"/><stop offset="1" stop-color="#ffffff"/></linearGradient>
+    <radialGradient id="lg0o"><stop stop-color="#7ff0ff" stop-opacity=".9"/><stop offset="1" stop-color="#7ff0ff" stop-opacity="0"/></radialGradient></defs>
+    <path fill="url(#lg0b)" d="M7 24 1 17.5v16L7 41zM57 24l6-6.5v16L57 41z"/><path fill="url(#lg0b)" opacity=".75" d="M7 44.5 2 38v9.5l6 5.5zM57 44.5l5-6.5v9.5l-6 5.5z"/><path fill="url(#lg0b)" d="M20 9 18.5.5l7 3.7L32-2.5l6.5 6.7 7-3.7L44 9 32 2.3z"/><path fill="url(#lg0p)" stroke="url(#lg0b)" stroke-width="2.6" stroke-linejoin="round" d="M32 5.5 55 18.5v27L32 58.5 9 45.5v-27z"/><path fill="none" stroke="#a8f6ff" stroke-opacity=".5" stroke-width=".8" d="M32 9.8 51.2 20.7v22.6L32 54.2 12.8 43.3V20.7z"/><path fill="none" stroke="#fff" stroke-opacity=".28" stroke-width=".7" d="M32 5.5 20 24 9 18.5M20 24 9 45.5M20 24 32 58.5 44 40 55 45.5M44 40 55 18.5M32 5.5 44 40"/>
+    <ellipse cx="42" cy="32" rx="13" ry="9" fill="url(#lg0o)" opacity="0.83"/>
+    <path fill="url(#lg0t)" d="M17 19.5 25 15v14.5l-2.5 3L25 36v13.5L17 45z"/>
+    <path fill="url(#lg0t)" d="M27 31.5 40.5 16 38 13.2 51.5 11.8 50.8 25 47.8 21.4 35.5 31.2z"/>
+    <path fill="url(#lg0t)" d="M27 34 35 33.8 40 39.5 47.5 40.5 43 50.5 37.5 47.3z"/>
+    <path fill="#ffffff" d="M37.5 33.2 49.5 27.5 47.3 33.2 42 35.6z"/><path class="chispa" style="animation-delay:0s" fill="#fff" stroke="#7aa7e8" stroke-width=".5" d="M53 6L54.1 9.9 58 11 54.1 12.1 53 16 51.9 12.1 48 11 51.9 9.9z"/><path class="chispa" style="animation-delay:0.45s" fill="#fff" stroke="#7aa7e8" stroke-width=".5" d="M11 46.4L11.792 49.208 14.6 50 11.792 50.792 11 53.6 10.208 50.792 7.4 50 10.208 49.208z"/><path class="chispa" style="animation-delay:0.9s" fill="#fff" stroke="#7aa7e8" stroke-width=".5" d="M9 9.6L9.748 12.252 12.4 13 9.748 13.748 9 16.4 8.252 13.748 5.6 13 8.252 12.252z"/><path class="chispa" style="animation-delay:1.35s" fill="#fff" stroke="#7aa7e8" stroke-width=".5" d="M55 47.6L55.968 51.032 59.4 52 55.968 52.968 55 56.4 54.032 52.968 50.6 52 54.032 51.032z"/></svg>KYZEN</div>
       <div class="heroe">
         <div>
           <h1>Cada día es una oportunidad para evolucionar</h1>
-          <p>Tus hábitos, entrenamientos, comidas y metas en una sola app. Gratis, sin anuncios y sin necesitar internet.</p>
+          <p>Registra tu fuerza, sube de Hierro a Élite y mira cómo tu emblema cambia contigo. También tus hábitos, comidas y metas. Gratis para empezar, sin anuncios y sin necesitar internet.</p>
           <a class="boton" id="descargar" href="https://github.com/mizkaytreules-ai/kyzen/releases/latest/download/KYZEN.apk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10.5l5 5 5-5M4 20.5h16"/></svg>Descargar KYZEN.apk</a>
           <small>Para Android 8 o posterior. ¿Tienes iPhone o iPad? <a href="#apple">Instálala en 2 pasos</a>.</small>
         </div>
@@ -91,11 +101,11 @@
     <section class="ancho">
       <h2>Todo lo que haces cada día, sumando</h2>
       <div class="beneficios">
-        <div><h3>Recordatorios que sí suenan</h3><p>Estudiar, entrenar, comer o tomar agua. Android te avisa a la hora que elijas, aunque la app esté cerrada.</p></div>
-        <div><h3>Rutinas para gym o casa</h3><p>Entrenamientos según tu tiempo, tu equipo y tus molestias, con la técnica de cada ejercicio.</p></div>
-        <div><h3>Comida con lo que ya tienes</h3><p>Escribe tus ingredientes y recibe una idea. Más de 60 recetas económicas, con calorías y proteína.</p></div>
+        <div><h3>Recordatorios con tu sonido</h3><p>Campana suave, pulso energético o silencio. Android te avisa aunque la app esté cerrada.</p></div>
+        <div><h3>9 rangos de fuerza</h3><p>Anota tus series y tu mapa muscular se pinta con el color de tu rango. Sabrás cuántos kilos te faltan para el siguiente.</p></div>
+        <div><h3>Analiza tu comida</h3><p>Escribe o elige lo que comiste y ve calorías y proteína. Incluye 64 recetas económicas y sugerencias con lo que ya tienes.</p></div>
         <div><h3>Hábitos, XP y niveles</h3><p>Cada avance suma. Los días pesados tienen su propio modo, para que no pierdas el ritmo.</p></div>
-        <div><h3>Enfoque y metas a 90 días</h3><p>Sesiones de concentración con sonido de lluvia y metas grandes divididas en pasos pequeños.</p></div>
+        <div><h3>Técnica que se entiende</h3><p>58 ejercicios con ilustración animada de inicio y ejecución, y un video de apoyo en YouTube.</p></div>
         <div><h3>Tus datos son tuyos</h3><p>Se guardan en tu teléfono, no en un servidor. Puedes sacar un respaldo cuando quieras.</p></div>
       </div>
     </section>
@@ -103,12 +113,17 @@
     <section class="ancho junta">
       <h2>Así se ve</h2>
       <div class="capturas" tabindex="0" role="region" aria-label="Capturas de KYZEN">
-        <figure><img class="telefono" src="descarga/habitos.webp" width="585" height="1266" loading="lazy" alt="Semana de hábitos con días completados"><figcaption>Tu semana de hábitos, de un vistazo</figcaption></figure>
-        <figure><img class="telefono" src="descarga/progreso.webp" width="585" height="1266" loading="lazy" alt="Progreso con nivel, racha y XP de los últimos siete días"><figcaption>Nivel, racha y metas a 90 días</figcaption></figure>
-        <figure><img class="telefono" src="descarga/nutricion.webp" width="585" height="1266" loading="lazy" alt="Nutrición con meta de calorías y proteína"><figcaption>Calorías y proteína según tu objetivo</figcaption></figure>
-        <figure><img class="telefono" src="descarga/fitness.webp" width="585" height="1266" loading="lazy" alt="Entrenamiento con opciones de lugar, tiempo y enfoque"><figcaption>Rutinas según tu tiempo y tu equipo</figcaption></figure>
+        <figure><img class="telefono" src="descarga/rangos.webp" width="585" height="1266" loading="lazy" alt="Rango Global y mapa muscular pintado por rangos"><figcaption>Tu Rango Global y tu mapa muscular</figcaption></figure>
+        <figure><img class="telefono" src="descarga/bitacora.webp" width="585" height="1266" loading="lazy" alt="Historial de fuerza de un ejercicio con gráfica"><figcaption>Cada marca, con la anterior por superar</figcaption></figure>
+        <figure><img class="telefono" src="descarga/comida.webp" width="585" height="1266" loading="lazy" alt="Análisis de comida con calorías y proteína"><figcaption>Calorías y proteína de tu plato</figcaption></figure>
+        <figure><img class="telefono" src="descarga/tecnica.webp" width="585" height="1266" loading="lazy" alt="Ilustración de un ejercicio con sus dos fases"><figcaption>Inicio y ejecución de cada ejercicio</figcaption></figure>
       </div>
       <p class="nota">Las capturas usan datos de ejemplo.</p>
+    </section>
+
+    <section class="ancho junta" id="pro">
+      <h2>Gratis para empezar. PRO si quieres más</h2>
+      <p style="margin-top:12px;max-width:44em">Con Gratis tienes la bitácora completa, 5 hábitos, 3 análisis de comida al día, 3 ejercicios rankeados y 1 meta a 90 días. <strong>KYZEN PRO</strong> abre los 58 ejercicios en tu mapa muscular, quita los límites, cuida tu racha con 2 escudos al mes y multiplica tu XP por 1.5. Cuesta $39 MXN por semana, $99 por mes o $699 por año.</p>
     </section>
 
     <div class="blanco">

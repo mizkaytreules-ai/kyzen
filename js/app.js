@@ -14,6 +14,9 @@ import './vistas/nutricion.js';
 import './vistas/habitos.js';
 import './vistas/perfil.js';
 import './vistas/apuntes.js';
+import './vistas/pro.js';
+import { FOTOS_COMIDA } from './datos/fotos-comida.js';
+import { urlFoto } from './plato.js';
 import { reanudarEnfoque } from './vistas/enfoque.js';
 
 acciones.ir = (el) => { cerrarHoja(); ir(el.dataset.valor); };
@@ -68,5 +71,7 @@ if (!esNativa && 'serviceWorker' in navigator && isSecureContext) {
       document.addEventListener('visibilitychange', () => { if (document.hidden && $('#descanso').hidden && !$('#hoja').open) location.reload(); });
     });
   }
+  // Con la app ya en uso, guarda las fotos de platillos para verlas sin internet (salvo en ahorro de datos).
+  if (!navigator.connection?.saveData) navigator.serviceWorker.ready.then((r) => { setTimeout(() => r.active?.postMessage({ fotos: Object.keys(FOTOS_COMIDA).map(urlFoto) }), 6000); });
   navigator.serviceWorker.register('sw.js').catch((e) => console.warn('KYZEN: sin modo offline.', e));
 }

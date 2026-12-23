@@ -1,9 +1,10 @@
 // Estado y persistencia: localStorage es la fuente principal; IndexedDB guarda una copia espejo.
 import { claveFecha } from './logica/fechas.js';
 import { recordatoriosPorHorario, TIPOS } from './logica/recordatorios.js';
+import { xpConPlan } from './logica/pro.js';
 
 const CLAVE = 'kyzen';
-export const VERSION_ESTADO = 4;
+export const VERSION_ESTADO = 5;
 
 export const HABITOS = [
   { id: 'biblia', nombre: 'Tiempo espiritual / Leer Biblia', icono: '📖', xp: 40, pilar: 'espiritual' },
@@ -34,7 +35,7 @@ export const estadoInicial = () => ({
   alimentacion: { gustos: [], gustosOtro: '', evita: '', despensa: [], despensaOtro: '', presupuesto: 'medio', presupuestoOtro: '' },
   bienvenida: { completada: false, paso: 1 },
   recordatorios: recordatoriosPorHorario('tarde'),
-  ajustes: { tema: null, sonido: true, creador: false, notificaciones: true, camara: false, ambiente: 'lluvia', geminiKey: '', geminiModelo: 'gemini-2.5-flash' },
+  ajustes: { tema: null, sonidoAviso: 'campana', creador: false, notificaciones: true, camara: false, ambiente: 'lluvia' },
   habitos: structuredClone(HABITOS.filter((h) => ['entrenar', 'agua'].includes(h.id))), // punto de partida; se eligen en la bienvenida
   suplementos: structuredClone(SUPLEMENTOS),
   entrenos: [],
@@ -42,6 +43,8 @@ export const estadoInicial = () => ({
   apuntes: [],
   capsulas: [],
   metas: [],
+  fuerza: { elegidos: [] },
+  super: [],
   dias: {},
 });
 
@@ -59,6 +62,12 @@ const FECHA = { test: (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test
 const HORA = { test: (v) => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v) };
 const ETIQUETAS_ID = ['gym', 'comida', 'agua', 'estudio', 'personal'];
 const lista = (v) => (Array.isArray(v) ? v.filter(esObjeto) : []);
+/** Al llegar de una versión sin rangos: los 3 ejercicios que más días se han entrenado. */
+function masEntrenados(entrenos) {
+  const dias = {};
+  for (const e of entrenos) for (const id of new Set(e.series.map((s) => s.ejercicioId))) dias[id] = (dias[id] ?? 0) + 1;
+  return Object.keys(dias).sort((a, b) => dias[b] - dias[a]).slice(0, 3);
+}
 const mapa = (v, valido) => Object.fromEntries(Object.entries(esObjeto(v) ? v : {}).filter(([k, x]) => ID.test(k) && valido(x)));
 
 /** Reconstruye un estado seguro a partir de datos guardados o importados. Lanza si no es de KYZEN. */
@@ -101,10 +110,18 @@ export function normalizar(crudo) {
       reto: esObjeto(d.reto) && ID.test(d.reto.id) ? { id: d.reto.id, hecho: d.reto.hecho === true } : null,
       enfoque: numero(d.enfoque, 0, 1440, 0),
       descarga: d.descarga === true,
+      escudo: d.escudo === true,
+      usos: { analisis: numero(d.usos?.analisis, 0, 9999, 0), alacena: numero(d.usos?.alacena, 0, 9999, 0) },
       pausas: numero(d.pausas, 0, 99, 0),
       avisos: Object.fromEntries(Object.entries(esObjeto(d.avisos) ? d.avisos : {}).filter(([k, v]) => /^((p:[\w-]{1,60}|[a-z]+)@\d\d:\d\d|capsula:[\w-]{1,60})$/.test(k) && v === true)),
     };
   }
+  const entrenos = lista(crudo.entrenos).filter((e) => FECHA.test(e.fecha)).map((e) => ({
+    id: ID.test(e.id) ? e.id : nuevoId(), fecha: e.fecha, entorno: opcion(e.entorno, ['gym', 'casa'], 'gym'),
+    series: lista(e.series).filter((s) => ID.test(s.ejercicioId)).map((s) => ({
+      ejercicioId: s.ejercicioId, reps: Math.round(numero(s.reps, 1, 1000, 1)), peso: numero(s.peso, 0, 1000, 0), rpe: numero(s.rpe, 1, 10, 8),
+    })),
+  }));
   return {
     version: VERSION_ESTADO,
     modificado: numero(crudo.modificado, 0, Number.MAX_SAFE_INTEGER, 0),
@@ -134,9 +151,8 @@ export function normalizar(crudo) {
     ajustes: {
       creador: v1 || a.creador === true,
       tema: opcion(a.tema, ['inicio', 'disciplina', 'profesional', 'crecimiento', 'imparable', 'elite'], null),
-      sonido: a.sonido !== false, notificaciones: a.notificaciones !== false, camara: a.camara === true,
-      ambiente: opcion(a.ambiente, ['lluvia', 'blanco', 'silencio'], 'lluvia'), geminiKey: texto(a.geminiKey, 200),
-      geminiModelo: typeof a.geminiModelo === 'string' && /^[\w.-]{3,60}$/.test(a.geminiModelo) ? a.geminiModelo : base.ajustes.geminiModelo,
+      sonidoAviso: opcion(a.sonidoAviso, ['campana', 'pulso', 'silencio'], a.sonido === false ? 'silencio' : 'campana'), notificaciones: a.notificaciones !== false, camara: a.camara === true,
+      ambiente: opcion(a.ambiente, ['lluvia', 'blanco', 'silencio'], 'lluvia'),
     },
     habitos: Array.isArray(crudo.habitos)
       ? lista(crudo.habitos).filter((h) => ID.test(h.id)).map((h) => ({ id: h.id, nombre: texto(h.nombre, 60), icono: texto(h.icono, 8), xp: numero(h.xp, 20, 40, 20), pilar: texto(h.pilar, 20) }))
@@ -144,12 +160,9 @@ export function normalizar(crudo) {
     suplementos: Array.isArray(crudo.suplementos)
       ? lista(crudo.suplementos).filter((s) => ID.test(s.id)).map((s) => ({ id: s.id, nombre: texto(s.nombre, 60) }))
       : base.suplementos,
-    entrenos: lista(crudo.entrenos).filter((e) => FECHA.test(e.fecha)).map((e) => ({
-      id: ID.test(e.id) ? e.id : nuevoId(), fecha: e.fecha, entorno: opcion(e.entorno, ['gym', 'casa'], 'gym'),
-      series: lista(e.series).filter((s) => ID.test(s.ejercicioId)).map((s) => ({
-        ejercicioId: s.ejercicioId, reps: numero(s.reps, 1, 1000, 1), peso: numero(s.peso, 0, 1000, 0), rpe: numero(s.rpe, 1, 10, 8),
-      })),
-    })),
+    entrenos,
+    fuerza: { elegidos: esObjeto(crudo.fuerza) ? ids(crudo.fuerza.elegidos).slice(0, 3) : masEntrenados(entrenos) },
+    super: lista(crudo.super).filter((x) => texto(x.nombre).trim()).slice(0, 300).map((x) => ({ id: ID.test(x.id) ? x.id : nuevoId(), nombre: texto(x.nombre, 80), hecho: x.hecho === true })),
     propios: lista(crudo.propios).filter((x) => FECHA.test(x.fecha) && HORA.test(x.hora) && texto(x.titulo).trim()).map((x) => ({
       id: ID.test(x.id) ? x.id : nuevoId(), titulo: texto(x.titulo, 80), etiqueta: opcion(x.etiqueta, ETIQUETAS_ID, 'personal'), fecha: x.fecha, hora: x.hora,
       repetir: opcion(x.repetir, ['no', 'diario', 'laborables', 'semanal'], 'no'), activo: x.activo !== false,
@@ -158,7 +171,7 @@ export function normalizar(crudo) {
       id: ID.test(x.id) ? x.id : nuevoId(), texto: texto(x.texto, 5000), etiqueta: opcion(x.etiqueta, ETIQUETAS_ID, 'personal'), creado: numero(x.creado, 0, 8e15, 0), editado: numero(x.editado, 0, 8e15, 0),
     })),
     capsulas: lista(crudo.capsulas).filter((x) => FECHA.test(x.creada) && FECHA.test(x.abre)).map((x) => ({ id: ID.test(x.id) ? x.id : nuevoId(), texto: texto(x.texto, 5000), creada: x.creada, abre: x.abre, abierta: x.abierta === true })),
-    metas: lista(crudo.metas).filter((x) => FECHA.test(x.inicio) && FECHA.test(x.fin)).slice(0, 3).map((x) => ({
+    metas: lista(crudo.metas).filter((x) => FECHA.test(x.inicio) && FECHA.test(x.fin)).slice(0, 50).map((x) => ({
       id: ID.test(x.id) ? x.id : nuevoId(), titulo: texto(x.titulo, 80), inicio: x.inicio, fin: x.fin,
       hitos: lista(x.hitos).slice(0, 100).map((h) => ({ id: ID.test(h.id) ? h.id : nuevoId(), texto: texto(h.texto, 120), hecho: h.hecho === true })),
     })),
@@ -190,9 +203,14 @@ async function enBD(modo, accion) {
 // ---------- Cuentas y API ----------
 // Las cuentas separan perfiles en este dispositivo. No cifran los datos.
 const CLAVE_CUENTAS = 'kyzen-cuentas';
-export let cuentas = { modificado: 0, activa: null, lista: [] };
+export let cuentas = { modificado: 0, activa: null, pro: null, lista: [] };
 export let estado = estadoInicial();
 export const avisos = { alFallar: () => {}, alCambiarFuera: () => {} };
+/** KYZEN PRO pertenece a este dispositivo: vale para todas sus cuentas y no viaja en el respaldo. */
+export const esPro = () => cuentas.pro !== null;
+export const cambiarPro = (activo) => { cuentas.pro = activo ? { desde: claveFecha() } : null; return guardarCuentas(); };
+/** XP que da una acción según el plan. */
+export const xpDe = (cantidad) => xpConPlan(cantidad, esPro());
 export const sesion = () => cuentas.lista.find((c) => c.id === cuentas.activa) ?? null;
 const claveEstado = (id) => `${CLAVE}:${id}`;
 
@@ -200,6 +218,7 @@ function normalizarCuentas(c) {
   if (!esObjeto(c) || !Array.isArray(c.lista)) throw new Error('Registro de cuentas ilegible');
   return {
     modificado: numero(c.modificado, 0, Number.MAX_SAFE_INTEGER, 0), activa: typeof c.activa === 'string' ? c.activa : null,
+    pro: esObjeto(c.pro) && FECHA.test(c.pro.desde) ? { desde: c.pro.desde } : null,
     lista: lista(c.lista).filter((x) => ID.test(x.id)).map((x) => ({
       id: x.id, nombre: texto(x.nombre, 40), usuario: texto(x.usuario, 120), invitado: x.invitado === true,
       sal: typeof x.sal === 'string' ? x.sal : '', hash: typeof x.hash === 'string' ? x.hash : '',
@@ -275,7 +294,7 @@ export async function cargar() {
   addEventListener('storage', (e) => {
     if (e.key === CLAVE_CUENTAS && e.newValue) {
       // Otra pestaña cambió de sesión: se recarga solo si afecta a la cuenta abierta aquí.
-      try { if (JSON.parse(e.newValue).activa !== cuentas.activa) location.reload(); } catch { /* a medio escribir */ }
+      try { const n = JSON.parse(e.newValue); if (n.activa !== cuentas.activa || !!n.pro !== esPro()) location.reload(); } catch { /* a medio escribir */ }
       return;
     }
     if (!sesion() || e.key !== claveEstado(cuentas.activa) || !e.newValue) return;
@@ -287,7 +306,7 @@ export const nuevoId = () => Date.now().toString(36) + Math.random().toString(36
 
 /** Devuelve el día (creándolo si falta) con todos sus campos. */
 export function dia(fecha = claveFecha()) {
-  const vacio = { xp: {}, habitos: {}, checkin: null, comidas: [], agua: 0, suplementos: {}, sueno: null, descarga: false, energia: null, reto: null, enfoque: 0, pausas: 0, avisos: {} };
+  const vacio = { xp: {}, habitos: {}, checkin: null, comidas: [], agua: 0, suplementos: {}, sueno: null, descarga: false, escudo: false, usos: { analisis: 0, alacena: 0 }, energia: null, reto: null, enfoque: 0, pausas: 0, avisos: {} };
   // Se completa el mismo objeto: devolver una copia haría perder cambios entre dos llamadas seguidas.
   const d = (estado.dias[fecha] ??= {});
   return Object.assign(d, { ...vacio, ...d });
@@ -297,23 +316,19 @@ export function dia(fecha = claveFecha()) {
 export function darXP(clave, cantidad, fecha = claveFecha()) {
   const d = dia(fecha);
   if (d.xp[clave]) return 0;
-  d.xp[clave] = cantidad;
-  return cantidad;
+  d.xp[clave] = xpDe(cantidad);
+  return d.xp[clave];
 }
 export function quitarXP(clave, fecha = claveFecha()) { delete dia(fecha).xp[clave]; }
 
 export function exportar() {
-  const copia = structuredClone(estado);
-  delete copia.ajustes.geminiKey;
-  return JSON.stringify({ app: 'KYZEN', exportado: new Date().toISOString(), ...copia }, null, 2);
+  return JSON.stringify({ app: 'KYZEN', exportado: new Date().toISOString(), ...estado }, null, 2);
 }
 
-/** Sustituye el estado por el del respaldo y conserva la API key de este dispositivo. */
+/** Sustituye el estado por el del respaldo. */
 export function importar(json) {
   let crudo;
   try { crudo = JSON.parse(json); } catch { throw new Error('El archivo no es un JSON válido.'); }
-  const nuevo = normalizar(crudo);
-  nuevo.ajustes.geminiKey = estado.ajustes.geminiKey;
-  estado = nuevo;
+  estado = normalizar(crudo);
   guardar();
 }

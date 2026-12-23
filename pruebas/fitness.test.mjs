@@ -3,13 +3,11 @@ import assert from 'node:assert/strict'
 import { EJERCICIOS, GRUPOS } from '../js/datos/ejercicios.js'
 import { RECETAS } from '../js/datos/recetas.js'
 import {
-  ejerciciosDe, reemplazos, generarRutina, ultimoRegistro, sugerencia, calcularPRs,
+  ejerciciosDe, reemplazos, ultimoRegistro, sugerencia, calcularPRs,
 } from '../js/logica/entrenos.js'
 
 const equipos = ['gym', 'mancuernas', 'corporal']
 const porId = new Map(EJERCICIOS.map(e => [e.id, e]))
-const inferior = ['Piernas', 'Glúteos']
-const superior = ['Pecho', 'Espalda', 'Hombros', 'Bíceps', 'Tríceps']
 
 function validarCatalogo(datos, minimo) {
   assert.ok(datos.length >= minimo)
@@ -72,40 +70,6 @@ test('entornos y reemplazos incluso cuando sólo hay una opción del mismo equip
   }
 })
 
-for (const entorno of ['casa', 'gym']) {
-  for (const minutos of [20, 40, 60]) {
-    for (const enfoque of ['completo', 'superior', 'inferior']) {
-      test([entorno, minutos, enfoque].join(' '), () => {
-        const variantes = new Set()
-        for (const semilla of [0, 1, -10, 42, 'lunes', 'martes']) {
-          const opciones = { entorno, minutos, enfoque, semilla }
-          const rutina = generarRutina(opciones)
-          assert.deepEqual(rutina, generarRutina(opciones))
-          variantes.add(JSON.stringify(rutina))
-          assert.ok(rutina.length >= 3)
-          assert.equal(new Set(rutina.map(r => r.ejercicioId)).size, rutina.length)
-          let segundos = 0
-          const grupos = []
-          for (const { ejercicioId, series, reps, descanso } of rutina) {
-            const e = porId.get(ejercicioId)
-            assert.ok(e && ejerciciosDe(entorno).includes(e))
-            grupos.push(e.grupo)
-            assert.ok([60, 90, 120, 180].includes(descanso))
-            for (const n of [series, reps]) assert.ok(Number.isInteger(n) && n > 0)
-            segundos += series * (60 + descanso)
-          }
-          assert.ok(segundos <= minutos * 60)
-          for (const [nombre, zona] of [['inferior', inferior], ['superior', superior]]) {
-            if (enfoque === nombre) assert.ok(grupos.every(g => zona.includes(g)))
-            if (enfoque === 'completo') assert.ok(grupos.some(g => zona.includes(g)))
-          }
-        }
-        assert.ok(variantes.size > 1)
-      })
-    }
-  }
-}
-
 const serie = (peso, reps, rpe, ejercicioId = 'press-de-banca') => ({ ejercicioId, peso, reps, rpe })
 const sesion = (fecha, ...series) => ({ fecha, series })
 const hoy = '2026-12-22'
@@ -136,6 +100,7 @@ test('sugerencia según el esfuerzo mayor de la última sesión y el tipo de car
 
 test('PR por Epley o repeticiones, sin confundir carga máxima con mejor estimación', () => {
   assert.deepEqual(calcularPRs([]), [])
+  assert.equal(calcularPRs([sesion(hoy, serie(100, 1, 9))])[0].e1rm, 100)
   const lista = [sesion(ayer, serie(90, 10, 8), otra),
     sesion(hoy, serie(100, 3, 9), { ...otra, reps: 18 }, serie(200, 0, 9))]
   assert.deepEqual(calcularPRs(lista), [

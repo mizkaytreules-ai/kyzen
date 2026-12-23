@@ -193,6 +193,15 @@ assert.equal(await js('JSON.parse(localStorage.getItem("kyzen-cuentas")).cuentas
 assert.match(await js('Object.values(localStorage).join()'), /Suena cerrada/, 'los datos siguen tras cerrar');
 listo('al tocarla se abre Apuntes con los datos guardados');
 
+// v4: canales con su sonido, elegir uno y pantallas nuevas
+const canales = await js(`Capacitor.nativePromise('LocalNotifications','listChannels',{}).then((r) => Object.fromEntries(r.channels.map((c) => [c.id, String(c.sound ?? '')])))`);
+assert.match(canales['kyzen-campana'], /campana/); assert.match(canales['kyzen-pulso'], /pulso/); assert.ok('kyzen-silencio' in canales && !('recordatorios' in canales), JSON.stringify(canales));
+listo('tres canales de aviso con su sonido');
+await clic('#nav [data-valor="fitness"]');
+for (const x of ['rangos', 'tecnica', 'comida', 'bitacora']) { await clic(`[data-accion="pestana"][data-valor="${x}"]`); await pausa(700); captura(`8-${x}`); }
+assert.ok(await js('document.querySelector("header .logo").dataset.rango'));
+listo('Bitácora, Rangos, Técnica y Comida abren');
+
 // Tema oscuro: la barra de estado toma el color del tema, también con la página desplazada
 await clic('#nav [data-valor="perfil"]');
 await clic('[data-accion="tema"][data-valor="profesional"]');

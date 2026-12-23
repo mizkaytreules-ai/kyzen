@@ -1,10 +1,14 @@
 // Núcleo: pintado de vistas, navegación, XP y temporizador.
-import { estado, guardar, darXP, quitarXP, dia, sesion } from './almacen.js';
-import { nivelDesdeXP, temaDeNivel, xpTotal, xpAcumulado, TEMAS } from './logica/niveles.js';
+import { estado, cuentas, guardar, darXP, quitarXP, dia, sesion, esPro } from './almacen.js';
+import { claveFecha } from './logica/fechas.js';
+import { rangosDe } from './logica/rangos.js';
+import { escudosPorAplicar } from './logica/pro.js';
+import { logo } from './logo.js';
+import { nivelDesdeXP, temaDeNivel, xpTotal, xpAcumulado } from './logica/niveles.js';
 import { habitoDelDia, BONO_GUERRA } from './logica/energia.js';
 import { FUNCIONES, desbloqueada, temaDisponible, nuevasEntre } from './logica/desbloqueos.js';
 import { pintarBarras } from './nativo.js';
-import { $, $$, icono, logo, toast, abrirHoja, prepararAudio, alertaSonora, esc } from './ui.js';
+import { $, $$, icono, toast, abrirHoja, prepararAudio, alertaSonora, esc } from './ui.js';
 
 export const vistas = {};   // ruta → { titulo, render }
 export const acciones = {}; // data-accion → función(elemento)
@@ -25,22 +29,33 @@ export const rutaActual = () => {
 };
 export const ir = (ruta) => { if (rutaActual() === ruta) pintar(); else location.hash = ruta; };
 export const nivelActual = () => nivelDesdeXP(xpTotal(estado));
-export const temaAbierto = (id) => temaDisponible(id, nivelActual().nivel, estado.ajustes.creador);
+/** KYZEN PRO y el Modo Creador abren todo lo que se desbloquea por nivel. */
+const todoAbierto = () => estado.ajustes.creador || esPro();
+export const temaAbierto = (id) => temaDisponible(id, nivelActual().nivel, todoAbierto());
 export const temaActivo = () => { const t = estado.ajustes.tema; return t && temaAbierto(t) ? t : temaDeNivel(nivelActual().nivel).id; };
 
 // ---------- Funciones que se abren por nivel ----------
-export const abierta = (id) => desbloqueada(id, nivelActual().nivel, estado.ajustes.creador);
+export const abierta = (id) => desbloqueada(id, nivelActual().nivel, todoAbierto());
 export const candado = (id) => {
   const f = FUNCIONES.find((x) => x.id === id);
-  return `<div class="candado"><span aria-hidden="true">🔒</span><div><strong>${esc(f.nombre)}</strong><br><small>Se abre en el nivel ${f.nivel}. Te faltan ${Math.max(0, xpAcumulado(f.nivel) - xpTotal(estado)).toLocaleString('es-MX')} XP.</small></div></div>`;
+  return `<div class="candado"><span aria-hidden="true">🔒</span><div><strong>${esc(f.nombre)}</strong><br><small>Se abre en el nivel ${f.nivel}. Te faltan ${Math.max(0, xpAcumulado(f.nivel) - xpTotal(estado)).toLocaleString('es-MX')} XP, o ábrela ya con KYZEN PRO.</small></div></div>`;
 };
 /** Envuelve una acción: si la función sigue bloqueada, explica cómo abrirla. */
 export const protegida = (id, accion) => (el) => {
   if (abierta(id)) return accion(el);
   return abrirHoja('Función bloqueada', `${candado(id)}<p>Completa hábitos, registra tu día y entrena para subir de nivel.</p>`);
 };
-export const rango = () => Math.max(0, TEMAS.findIndex((t) => t.id === temaActivo()));
-export const cabecera = (titulo, detalle = '') => `<header class="todo fila"><div><h1>${esc(titulo)}</h1>${detalle ? `<p>${esc(detalle)}</p>` : ''}</div>${logo(rango(), 46)}</header>`;
+
+// ---------- Rangos de fuerza y emblema ----------
+/** En Gratis se rankean los ejercicios elegidos; en PRO, todos. */
+export const misRangos = () => rangosDe(estado, esPro() ? null : estado.fuerza.elegidos);
+/** Acabado del emblema para cada tema. */
+export const ACABADO = { inicio: 'hierro', disciplina: 'platino', profesional: 'plata', crecimiento: 'esmeralda', imparable: 'oro', elite: 'elite' };
+/** El emblema toma el acabado del tema elegido a mano; en automático, el del Rango Global. */
+export const acabado = () => (estado.ajustes.tema && temaAbierto(estado.ajustes.tema) ? ACABADO[estado.ajustes.tema] : misRangos().global?.rango.id ?? 'hierro');
+export const emblema = (tam) => logo(sesion() ? acabado() : 'hierro', tam);
+export const insigniaPro = () => (esPro() ? '<span class="insignia-pro">PRO</span>' : '');
+export const cabecera = (titulo, detalle = '') => `<header class="todo fila"><div><h1>${esc(titulo)}</h1>${detalle ? `<p>${esc(detalle)}</p>` : ''}</div><div class="fila fija">${insigniaPro()}${emblema(46)}</div></header>`;
 
 export function aplicarTema() {
   const raiz = document.documentElement;
@@ -61,6 +76,20 @@ function repartir(v) {
   v.append(...columnas);
 }
 
+/** Escudos de racha (PRO): cubren solos los días perdidos. Se revisa una vez por cuenta y día. */
+let escudosRevisados = '';
+function protegerRacha() {
+  const hoy = claveFecha();
+  const clave = `${sesion()?.id}|${hoy}|${cuentas.pro?.desde}`;
+  if (!sesion() || !esPro() || clave === escudosRevisados) return;
+  escudosRevisados = clave;
+  const fechas = escudosPorAplicar(estado.dias, hoy, cuentas.pro.desde);
+  if (!fechas.length) return;
+  for (const f of fechas) dia(f).escudo = true;
+  guardar();
+  setTimeout(() => toast(`🛡️ ${fechas.length === 1 ? 'Un escudo protegió' : 'Dos escudos protegieron'} tu racha`), 800);
+}
+
 let ultimaRuta;
 /** Repinta la vista. Conserva lo escrito en campos con id, los detalles abiertos y el foco, salvo con `limpio`. */
 export function pintar({ limpio = false } = {}) {
@@ -71,6 +100,7 @@ export function pintar({ limpio = false } = {}) {
   const abiertos = misma ? $$('details[id][open]', v).map((d) => d.id) : [];
   const a = document.activeElement;
   const foco = misma && v.contains(a) ? (a.id ? `#${CSS.escape(a.id)}` : a.dataset.accion && `[data-accion="${a.dataset.accion}"]${a.dataset.valor ? `[data-valor="${CSS.escape(a.dataset.valor)}"]` : ''}${a.dataset.fecha ? `[data-fecha="${a.dataset.fecha}"]` : ''}`) : null;
+  protegerRacha();
   aplicarTema();
   v.innerHTML = vistas[ruta].render();
   repartir(v);
@@ -80,8 +110,8 @@ export function pintar({ limpio = false } = {}) {
   const privada = PRIVADAS.includes(ruta);
   $('#nav').hidden = privada;
   v.classList.toggle('privada', privada);
-  $('#nav').innerHTML = [['inicio', 'Inicio'], ['progreso', 'Progreso'], ['fitness', 'Fitness'], ['habitos', 'Hábitos'], ['perfil', 'Perfil']]
-    .map(([id, t]) => `<button data-accion="ir" data-valor="${id}"${id === ruta ? ' aria-current="page"' : ''}${id === 'fitness' ? ' aria-label="Fitness y Nutrición"' : ''}>${icono(id)}${t}</button>`).join('');
+  $('#nav').innerHTML = [['inicio', 'Inicio'], ['progreso', 'Progreso'], ['fitness', 'Entreno'], ['habitos', 'Hábitos'], ['perfil', 'Perfil']]
+    .map(([id, t]) => `<button data-accion="ir" data-valor="${id}"${id === ruta ? ' aria-current="page"' : ''}${id === 'fitness' ? ' aria-label="Entreno y comida"' : ''}>${icono(id)}${t}</button>`).join('');
   document.title = `${vistas[ruta].titulo} · KYZEN`;
   if (ultimaRuta && ruta !== ultimaRuta) { scrollTo(0, 0); v.focus({ preventScroll: true }); }
   ultimaRuta = ruta;
@@ -98,7 +128,7 @@ export function cambiar(accion, { mensaje = '', limpio = false } = {}) {
     const tema = temaDeNivel(ahora);
     const premios = nuevasEntre(antes, ahora).map((f) => f.nombre);
     if (tema.id !== temaDeNivel(antes).id) premios.push(`Tema ${tema.nombre}`);
-    if (premios.length) abrirHoja(`¡Nivel ${ahora}!`, `<div style="text-align:center">${logo(TEMAS.indexOf(tema), 110)}</div><p>Desbloqueaste:</p><ul class="tecnica">${premios.map((x) => `<li><strong>${esc(x)}</strong></li>`).join('')}</ul><button class="boton principal" data-accion="cerrar-hoja">Seguir</button>`);
+    if (premios.length) abrirHoja(`¡Nivel ${ahora}!`, `<div style="text-align:center">${logo(ACABADO[tema.id], 110)}</div><p>Desbloqueaste:</p><ul class="tecnica">${premios.map((x) => `<li><strong>${esc(x)}</strong></li>`).join('')}</ul><button class="boton principal" data-accion="cerrar-hoja">Seguir</button>`);
     toast(`¡Subiste al nivel ${ahora}!`);
   } else if (ganado || mensaje) toast([mensaje, ganado ? `+${ganado} XP` : ''].filter(Boolean).join(' · '));
 }
@@ -150,7 +180,7 @@ function latir() {
   bloqueo?.release().catch(() => {});
   bloqueo = null;
   $('#descanso').classList.add('fin');
-  if (estado.ajustes.sonido) alertaSonora();
+  alertaSonora(estado.ajustes.sonidoAviso);
   reloj.alTerminar?.();
 }
 export function detenerReloj() {

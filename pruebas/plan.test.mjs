@@ -111,9 +111,9 @@ test('Cada comida se identifica por su lugar en el horario', () => {
 });
 
 test('Niveles 2, 3, 4, 5, 8 y 12, saltos y Modo Creador', () => {
-  const ids = ['tecnica', 'reemplazos', 'records', 'gemini'];
+  const ids = ['tecnica', 'reemplazos'];
   assert.deepEqual(FUNCIONES.map(f => f.id), ids);
-  for (const [nivel, cantidad] of [[2, 0], [3, 1], [4, 1], [5, 2], [8, 3], [12, 4]]) {
+  for (const [nivel, cantidad] of [[2, 0], [3, 1], [4, 1], [5, 2], [8, 2], [12, 2]]) {
     assert.deepEqual(ids.filter(id => desbloqueada(id, nivel, false)), ids.slice(0, cantidad));
   }
   for (const id of ids) assert.equal(desbloqueada(id, 1, true), true);
