@@ -95,11 +95,35 @@ captura('1-acceso');
 assert.equal(await js('Capacitor.isNativePlatform()'), true);
 assert.match(await js('document.querySelector("#vista").innerText'), /KYZEN/);
 listo('abre y muestra el acceso');
+// Recargas seguidas: el arranque nunca debe quedarse en blanco.
+for (let i = 0; i < Number(process.env.RECARGAS ?? 3); i++) {
+  await js('setTimeout(() => location.reload(), 20); delete document.querySelector("#vista").dataset.listo; 1');
+  await pausa(300);
+  await hasta(`arranque tras recargar (${i + 1})`, () => js('document.querySelector("#vista")?.dataset.listo === "1"'), 20000).catch(async (e) => {
+    const con = (f) => js(`Promise.race([(async()=>{ ${f} })().then((r)=>'ok '+JSON.stringify(r),(x)=>'error '+x), new Promise((r)=>setTimeout(()=>r('NO CONTESTA'),5000))])`).catch((x) => `js: ${x.message}`);
+    console.error('ARRANQUE COLGADO', await con(`return await Capacitor.nativePromise('LocalNotifications','checkPermissions',{})`), await con(`return await new Promise((ok,mal)=>{const r=indexedDB.open('kyzen',1);r.onsuccess=()=>{r.result.close();ok(1)};r.onerror=()=>mal(r.error)})`), await js('document.readyState').catch(String), errores);
+    throw e;
+  });
+}
 
 // Datos de partida: los de la versión 1, que KYZEN adopta sin repetir la bienvenida.
 await js(`localStorage.setItem('kyzen', JSON.stringify({ version: 1, modificado: 1, perfil: { nombre: 'Prueba' }, dias: {}, recordatorios: { activos: false } })); setTimeout(() => location.reload(), 50); 1`);
 await pausa(1500);
-await hasta('sesión iniciada', () => js('document.querySelector("#vista")?.dataset.listo === "1" && !document.querySelector("#nav").hidden'));
+await hasta('sesión iniciada', () => js('document.querySelector("#vista")?.dataset.listo === "1" && !document.querySelector("#nav").hidden')).catch(async (e) => {
+  // Arranque colgado: ¿qué no contesta?
+  const con = (f) => js(`Promise.race([(async()=>{ ${f} })().then((r)=>'ok '+JSON.stringify(r),(x)=>'error '+x), new Promise((r)=>setTimeout(()=>r('NO CONTESTA'),5000))])`).catch((x) => `js: ${x.message}`);
+  console.error('ARRANQUE COLGADO', JSON.stringify({
+    listo: await js('document.querySelector("#vista")?.dataset.listo ?? null').catch(String),
+    estadoPagina: await js('document.readyState + " " + document.visibilityState').catch(String),
+    permisos: await con(`return await Capacitor.nativePromise('LocalNotifications','checkPermissions',{})`),
+    canal: await con(`return await Capacitor.nativePromise('LocalNotifications','listChannels',{}).then((r)=>r.channels.length)`),
+    bd: await con(`return await new Promise((ok,mal)=>{const r=indexedDB.open('kyzen',1);r.onsuccess=()=>{r.result.close();ok(1)};r.onerror=()=>mal(r.error);r.onblocked=()=>mal('bloqueada')})`),
+    local: await js('Object.keys(localStorage).join()').catch(String),
+    modulos: await js('performance.getEntriesByType("resource").length + " de " + document.querySelectorAll("link[rel=modulepreload]").length').catch(String),
+    errores,
+  }, null, 1));
+  throw e;
+});
 await pausa(500);
 captura('2-inicio');
 // Nada queda debajo de las barras del sistema.
