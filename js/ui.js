@@ -1,5 +1,6 @@
 // Utilidades de interfaz compartidas por todas las vistas.
-export const VERSION_APP = '3.2.0'; // igual que VERSION en sw.js
+import { esNativa } from './nativo.js';
+export const VERSION_APP = '3.2.1'; // igual que VERSION en sw.js
 export const $ = (sel, raiz = document) => raiz.querySelector(sel);
 export const $$ = (sel, raiz = document) => [...raiz.querySelectorAll(sel)];
 
@@ -63,10 +64,12 @@ export const opciones = (pares, activo) => pares.map(([v, t]) => `<option value=
 let audio;
 /** Los navegadores exigen crear el audio tras un toque; se llama al iniciar un temporizador. */
 export function prepararAudio() {
+  if (esNativa) return; // la app no lo exige, y un audio abierto sin sonar gasta batería
   try { audio ??= new AudioContext(); if (audio.state === 'suspended') audio.resume(); } catch { audio = null; }
 }
 export function alertaSonora() {
   navigator.vibrate?.([200, 100, 200]);
+  if (esNativa) try { audio = new AudioContext(); const este = audio; setTimeout(() => este.close(), 1500); } catch { return; }
   if (!audio) return;
   [0, 0.25, 0.5].forEach((t, i) => {
     const o = audio.createOscillator();

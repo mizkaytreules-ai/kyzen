@@ -47,5 +47,6 @@ export function callarAmbiente() {
   volumen.gain.setTargetAtTime(0, ctx.currentTime, 0.15);
   fuente.stop(ctx.currentTime + 0.8);
   fuente = null;
+  setTimeout(() => { if (!fuente) ctx.suspend(); }, 1000); // un audio abierto sin sonar gasta batería
 }
 export const ambienteSonando = () => !!fuente && ctx.state === 'running';

@@ -49,6 +49,10 @@ try {
       adb('root'); adb('wait-for-device');
       const traza = sh('cat $(ls -t /data/anr/anr_* | head -1)');
       writeFileSync(`${capturas}/anr.txt`, traza);
+      // El WebView espera a la gráfica simulada del emulador (qemu_pipe no existe en teléfonos): se repite la prueba.
+      // Cualquier otra causa es un fallo de verdad.
+      const espera = (hilo, que) => traza.match(new RegExp(`"${hilo}[^\\n]*\\n(?:.+\\n){1,40}`))?.[0].includes(que);
+      if (espera('main', 'DrawFrameTask::drawFrame') && espera('Chrome_InProcGpuThread', 'qemu_pipe')) { console.error('CAUSA: gráfica del emulador'); process.exit(75); }
       for (const hilo of ['main', 'RenderThread', 'Chrome_InProcGpuThread', 'CrGpuMain', 'VizCompositorTh']) console.error(traza.match(new RegExp(`"${hilo}[^\\n]*\\n(?:.+\\n){1,32}`))?.[0] ?? `(sin ${hilo})`);
     } catch (e) { console.error(`Sin trazas: ${e.message}`); }
     process.exit(1);
@@ -103,7 +107,6 @@ const zona = await js(`(()=>{const n=document.querySelector('#nav').getBoundingC
 assert.ok(zona.abajo <= zona.alto + 1 && zona.ancho, JSON.stringify(zona));
 
 // 1) Notificaciones: el diálogo es de Android
-if (process.env.SIN_AUDIO) await js('window.AudioContext = class { constructor() { throw new Error("sin audio"); } }; 1').catch(() => {});
 await clic('#nav [data-valor="perfil"]');
 await clic('[data-accion="permiso-avisos"]');
 await hasta('diálogo de notificaciones', () => pantalla().includes('permissioncontroller'));
