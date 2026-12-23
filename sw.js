@@ -1,9 +1,10 @@
 // Guarda la app completa para usarla sin internet. Subir VERSION con cada cambio.
-const VERSION = 'kyzen-2.0.0';
+const VERSION = 'kyzen-3.0.0';
 const ARCHIVOS = [
   './', 'index.html', 'manifest.webmanifest', 'css/estilos.css',
   'js/app.js', 'js/almacen.js', 'js/ui.js', 'js/nucleo.js', 'js/cuentas.js', 'js/avisos.js',
-  'js/vistas/acceso.js', 'js/vistas/bienvenida.js', 'js/logica/plan.js', 'js/logica/recordatorios.js', 'js/logica/desbloqueos.js',
+  'js/vistas/acceso.js', 'js/vistas/bienvenida.js', 'js/vistas/preguntas.js', 'js/datos/despensa.js',
+  'js/logica/comida.js', 'js/logica/horario.js', 'js/logica/energia.js', 'js/logica/espejo.js', 'js/logica/plan.js', 'js/logica/recordatorios.js', 'js/logica/desbloqueos.js',
   'js/vistas/inicio.js', 'js/vistas/progreso.js', 'js/vistas/fitness.js', 'js/vistas/nutricion.js', 'js/vistas/habitos.js', 'js/vistas/perfil.js',
   'js/logica/fechas.js', 'js/logica/niveles.js', 'js/logica/racha.js', 'js/logica/nutricion.js', 'js/logica/entrenos.js', 'js/logica/mizaAI.js',
   'js/datos/ejercicios.js', 'js/datos/recetas.js', 'js/datos/alimentos.js',

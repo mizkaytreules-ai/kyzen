@@ -2,7 +2,8 @@ import { estado, dia, darXP } from '../almacen.js';
 import { claveFecha } from '../logica/fechas.js';
 import { calcularRacha } from '../logica/racha.js';
 import { recomendaciones } from '../logica/mizaAI.js';
-import { vistas, acciones, envios, PILARES, nivelActual, rango, cambiar, marcarHabito } from '../nucleo.js';
+import { MODOS, habitoDelDia, BONO_GUERRA } from '../logica/energia.js';
+import { vistas, acciones, envios, PILARES, nivelActual, rango, cambiar, marcarHabito, revisarBono } from '../nucleo.js';
 import { $, $$, esc, num, logo, barra, abrirHoja, cerrarHoja, fechaCorta } from '../ui.js';
 import { tarjetaRadar } from './progreso.js';
 import { abrirPestana } from './fitness.js';
@@ -24,6 +25,7 @@ vistas.inicio = {
     return `
     <header class="todo fila"><div><small>${esc(fechaCorta(hoy, { weekday: 'long', day: 'numeric', month: 'long' }))}</small>
       <h1>Hola, ${esc(estado.perfil.nombre)} — Un día a la vez</h1></div><div class="fila fija">${campana()}${logo(rango(), 54)}</div></header>
+    ${tarjetaEnergia(d, racha.actual)}
     ${tarjetaRecordatorios()}
     <section class="tarjeta">
       <div class="fila"><div><small>Nivel</small><div class="numero grande">${n.nivel}</div></div>
@@ -35,12 +37,27 @@ vistas.inicio = {
     </section>
     <section class="tarjeta">
       <div class="fila"><h2>Hábitos de hoy</h2><span class="numero">${hechos}/${estado.habitos.length}</span></div>
-      <ul class="lista">${estado.habitos.map((h) => `<li><button class="check" data-accion="habito-hoy" data-valor="${esc(h.id)}" aria-pressed="${d.habitos[h.id] === 'hecho'}"><span class="crece">${esc(h.icono)} ${esc(h.nombre)}</span><small>+${h.xp} XP</small></button></li>`).join('') || '<li><p>Agrega tu primer hábito en la pestaña Hábitos.</p></li>'}</ul>
+      <ul class="lista">${estado.habitos.map((h) => { const v = habitoDelDia(h, d.energia); return `<li><button class="check" data-accion="habito-hoy" data-valor="${esc(h.id)}" aria-pressed="${d.habitos[h.id] === 'hecho'}"><span class="crece">${esc(h.icono)} ${esc(v.nombre)}</span><small>+${d.xp[`h:${h.id}`] ?? v.xp} XP</small></button></li>`; }).join('') || '<li><p>Agrega tu primer hábito en la pestaña Hábitos.</p></li>'}</ul>
     </section>
     ${tarjetaRadar()}
     <section class="tarjeta"><h2>Miza AI sugiere</h2>${listaConsejos()}</section>`;
   },
 };
+
+function tarjetaEnergia(d, racha) {
+  const modo = d.energia ?? 'normal';
+  const activo = Object.values(d.xp).some((x) => x > 0);
+  const detalle = {
+    supervivencia: activo ? 'Listo: tu racha de hoy ya está a salvo. Lo demás es extra.' : `Con un solo hábito de 5 minutos ${racha ? `mantienes tu racha de ${racha} ${racha === 1 ? 'día' : 'días'}` : 'empiezas tu racha'}.`,
+    guerra: d.xp.guerra ? `¡Día completo! Ganaste el bono de ${BONO_GUERRA} XP.` : `Completa todos tus hábitos y gana ${BONO_GUERRA} XP extra.`,
+    normal: 'Tus hábitos y rutinas de siempre.',
+  }[modo];
+  return `<section class="tarjeta todo energia"><div class="fila"><h2>¿Cómo está tu energía hoy?</h2></div>
+    <div class="segmentos" role="group" aria-label="Energía de hoy">${MODOS.map(([id, icono, nombre]) => `<button data-accion="energia" data-valor="${id}" aria-pressed="${id === modo}"><span aria-hidden="true">${icono}</span> ${esc(nombre)}</button>`).join('')}</div>
+    <div class="fila"><small>${detalle}</small>${modo === 'supervivencia' ? '<button class="boton" data-accion="rutina-5">Rutina de 5 min</button>' : ''}</div></section>`;
+}
+acciones.energia = (el) => cambiar(() => { dia().energia = el.dataset.valor; return revisarBono(claveFecha()); });
+acciones['rutina-5'] = () => { abrirPestana('entrenar'); acciones.ir({ dataset: { valor: 'fitness' } }); };
 
 acciones.consejo = (el) => {
   if (el.dataset.valor === 'fitness') abrirPestana(el.dataset.nutricion === 'true' ? 'nutricion' : 'entrenar');

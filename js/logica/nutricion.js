@@ -9,7 +9,7 @@ export function calcularMacros(perfil = {}) {
   // Sin medidas completas, estimar 32 kcal/kg con actividad moderada.
   const metros2 = Number.isFinite(estatura) && estatura > 0 ? (estatura / 100) ** 2 : 0;
   const basal = conEdad && metros2
-    ? 10 * peso + 6.25 * estatura - 5 * edad + (sexo === 'm' ? -161 : 5)
+    ? 10 * peso + 6.25 * estatura - 5 * edad + (sexo === 'm' ? -161 : sexo === 'otro' ? -78 : 5)
     : 32 * peso / factores.moderada;
   const mantenimiento = Math.max(0, Math.round(basal * factor));
   const adulto = conEdad && edad >= 18;

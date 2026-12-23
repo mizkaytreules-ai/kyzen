@@ -27,12 +27,39 @@ const gruposPorEnfoque = {
   inferior: ['Piernas', 'Glúteos', 'Piernas', 'Glúteos', 'Piernas', 'Glúteos'],
 }
 
-export function generarRutina({ entorno, minutos, enfoque, semilla = 0 }) {
-  const disponibles = ejerciciosDe(entorno)
-  const rutina = []
-  const patrones = new Set()
+function compatibles(entorno, restricciones, soloCorporal) {
+  const evitar = new Set()
+  if (restricciones.includes('rodilla')) evitar.add('sentadilla').add('desplante')
+  if (restricciones.includes('hombro')) evitar.add('vertical').add('inclinado').add('frances')
+  if (restricciones.includes('espalda')) evitar.add('bisagra')
+  return ejerciciosDe(entorno).filter(e => !evitar.has(e.patron) && (!soloCorporal || e.equipo === 'corporal'))
+}
+
+function selector(semilla) {
   let estado = 0
   for (const letra of String(semilla)) estado = (31 * estado + letra.charCodeAt(0)) >>> 0
+  return opciones => {
+    estado = (Math.imul(estado, 1664525) + 1013904223) >>> 0
+    return opciones[Math.floor(estado / 2 ** 32 * opciones.length)]
+  }
+}
+
+export function rutinaMinima({ semilla = 0, restricciones = [] } = {}) {
+  const conApoyo = ['dominada', 'remo-invertido', 'lagartija-con-pies-elevados', 'curl-femoral-deslizante', 'extension-en-pared']
+  let opciones = compatibles('casa', restricciones, true).filter(e => !conApoyo.includes(e.id))
+  const elegir = selector(semilla)
+  return Array.from({ length: 3 }, () => {
+    const ejercicio = elegir(opciones)
+    opciones = opciones.filter(e => e.grupo !== ejercicio.grupo)
+    return { ejercicioId: ejercicio.id, series: 1, reps: 10, descanso: 30 }
+  })
+}
+
+export function generarRutina({ entorno, minutos, enfoque, semilla = 0, restricciones = [], soloCorporal = false }) {
+  const disponibles = compatibles(entorno, restricciones, soloCorporal)
+  const elegir = selector(semilla)
+  const rutina = []
+  const patrones = new Set()
   let restante = minutos * 60
   const series = minutos === 20 ? 2 : 3
   for (const grupo of gruposPorEnfoque[enfoque]) {
@@ -40,8 +67,7 @@ export function generarRutina({ entorno, minutos, enfoque, semilla = 0 }) {
     if (!candidatos.length) continue
     const principales = candidatos.filter(e => e.compuesto)
     const opciones = principales.length ? principales : candidatos
-    estado = (Math.imul(estado, 1664525) + 1013904223) >>> 0
-    const ejercicio = opciones[Math.floor(estado / 2 ** 32 * opciones.length)]
+    const ejercicio = elegir(opciones)
     const descanso = ejercicio.compuesto && minutos > 20 ? 90 : 60
     // Un minuto por serie y el último descanso para cambiar de ejercicio.
     const duracion = series * (60 + descanso)

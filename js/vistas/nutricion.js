@@ -3,18 +3,23 @@ import { RECETAS } from '../datos/recetas.js';
 import { analizarComida } from '../datos/alimentos.js';
 import { claveFecha } from '../logica/fechas.js';
 import { calcularMacros } from '../logica/nutricion.js';
-import { OBJETIVOS as PLANES, ordenarRecetas } from '../logica/plan.js';
+import { OBJETIVOS as PLANES } from '../logica/plan.js';
+import { recomendarRecetas, crearConLoQueTengo } from '../logica/comida.js';
 import { acciones, envios, pintar, cambiar, marcarHabito, abierta, candado } from '../nucleo.js';
 import { $, esc, num, barra, segmentos, opciones, abrirHoja, cerrarHoja, toast } from '../ui.js';
 import { listaConsejos } from './inicio.js';
+import { nombreObjetivo, RESTRICCIONES_COMIDA } from './preguntas.js';
 
 const MOMENTOS = [['desayuno', 'Desayuno'], ['comida', 'Comida'], ['cena', 'Cena'], ['snack', 'Snack']];
 export const OBJETIVOS = PLANES.map(([id, nombre]) => [id, nombre]);
+/** Opciones de un selector que conserva la respuesta escrita en "Otro". */
+export const conOpcionOtro = (pares, texto) => [...pares, ['otro', texto ? `Otro: ${texto}` : 'Otro']];
 const CRITERIO = { volumen: 'Primero las que más energía aportan, para ganar masa muscular.', definicion: 'Primero las que dan más proteína por caloría, para bajar grasa.' };
 let filtro = 'snack';
 let propuestas = null;
 let analisis = null;
 let respuesta = '';
+let idea = null; // { texto, momento, variante, plato }
 
 const totales = () => dia().comidas.reduce((t, c) => ({ kcal: t.kcal + c.kcal, proteina: t.proteina + c.proteina }), { kcal: 0, proteina: 0 });
 const momentoAhora = () => { const h = new Date().getHours(); return h < 11 ? 'desayuno' : h < 17 ? 'comida' : h < 19 ? 'snack' : 'cena'; };
@@ -24,14 +29,16 @@ export function renderNutricion() {
   const p = estado.perfil;
   const m = calcularMacros(p);
   const t = totales();
-  const recetas = propuestas ?? ordenarRecetas(RECETAS.filter((r) => r.momento === filtro), p.objetivo);
+  const recetas = propuestas ?? recomendarRecetas(RECETAS.filter((r) => r.momento === filtro), estado);
+  const a = estado.alimentacion;
+  const conGustos = a.gustos.length || a.gustosOtro || a.despensa.length || a.despensaOtro || a.evita;
   return `
   <section class="tarjeta"><h2>Tu meta diaria</h2>
     ${m ? `<div class="tres"><div><div class="numero grande">${num(m.kcal)}</div><small>kcal</small></div><div><div class="numero grande">${num(m.proteina)}</div><small>g proteína</small></div><div><div class="numero">${num(m.carbos)} / ${num(m.grasa)}</div><small>g carbos / grasa</small></div></div>
       <div><small>Calorías: ${num(t.kcal)} de ${num(m.kcal)}</small>${barra((t.kcal / m.kcal) * 100, 'Calorías')}</div>
       <div><small>Proteína: ${num(t.proteina)} de ${num(m.proteina)} g</small>${barra((t.proteina / m.proteina) * 100, 'Proteína')}</div>` : '<p>Escribe tu peso y elige tu objetivo para calcularla.</p>'}
     <form data-enviar="macros"><div class="campos"><label>Peso (kg)<input id="n-peso" name="peso" type="number" inputmode="decimal" step="any" min="25" max="350" required value="${p.peso ?? ''}"></label>
-      <label>Objetivo<select id="n-objetivo" name="objetivo">${opciones(OBJETIVOS, p.objetivo)}</select></label></div><button class="boton">Calcular</button></form>
+      <label>Objetivo<select id="n-objetivo" name="objetivo">${opciones(conOpcionOtro(OBJETIVOS, p.objetivoOtro), p.objetivo)}</select></label></div><button class="boton">Calcular</button></form>
     <small>Es una estimación. ${p.edad && p.estatura ? '' : 'Agrega edad y estatura en Perfil para afinarla. '}Si tienes una condición médica, consulta a un profesional.</small>
   </section>
   <section class="tarjeta"><h2>Analiza tu comida</h2>
@@ -50,16 +57,39 @@ export function renderNutricion() {
     <form data-enviar="suplemento" class="fila"><input name="nombre" id="sup-nombre" class="crece" aria-label="Nuevo suplemento" placeholder="Agregar suplemento" required maxlength="60"><button class="boton">Agregar</button></form>
     <small>Son opcionales. Toma solo los que ya usas o te recomendó un profesional.</small>
   </section>
+  <section class="tarjeta"><h2>Con lo que tengo en casa</h2>
+    <form data-enviar="con-lo-que-tengo"><label>Escribe 2 o 3 ingredientes<input id="k-texto" name="texto" required maxlength="200" placeholder="huevo, tortilla, espinaca" value="${esc(idea?.texto)}"></label>
+      <label>¿Para qué momento?<select id="k-momento" name="momento">${opciones(MOMENTOS, idea?.momento ?? momentoAhora())}</select></label><button class="boton principal">Ármame algo</button></form>
+    ${idea ? renderIdea() : ''}</section>
   <section class="tarjeta"><div class="fila"><h2>Comidas y snacks</h2><button class="boton" data-accion="proponer">Propónme 3</button></div>
     ${segmentos('momento', MOMENTOS, propuestas ? '' : filtro)}
-    <small>${propuestas ? 'Elegidas según la hora y la proteína que te falta hoy.' : CRITERIO[p.objetivo] ?? 'Primero las que dan más proteína por tu dinero.'}</small>
-    <ul class="lista">${recetas.map((r) => `<li><button class="enlace" style="width:100%" data-accion="receta" data-valor="${esc(r.id)}">${esc(r.nombre)}<br><small>${num(r.kcal)} kcal · ${num(r.proteina)} g proteína · ~$${num(r.costo)} · ${num(r.minutos)} min</small></button></li>`).join('')}</ul>
+    <small>${propuestas ? 'Elegidas según la hora y la proteína que te falta hoy.' : conGustos ? `Primero lo que te gusta y lo que ya tienes. Objetivo: ${esc(nombreObjetivo(p))}.` : CRITERIO[p.objetivo] ?? 'Primero las que dan más proteína por tu dinero.'}</small>
+    <button class="boton" data-accion="gustos">${conGustos ? 'Editar mis gustos y despensa' : 'Decir qué me gusta y qué tengo'}</button>
+    <ul class="lista">${recetas.map((r) => `<li><button class="enlace" style="width:100%" data-accion="receta" data-valor="${esc(r.id)}">${esc(r.nombre)}<br><small>${num(r.kcal)} kcal · ${num(r.proteina)} g proteína · ~$${num(r.costo)} · ${num(r.minutos)} min${r.gusta ? '<br>❤️ Va con tus gustos' : ''}${r.tengo?.length ? `<br>🏠 Ya tienes: ${esc(r.tengo.join(', '))}` : ''}${r.dentroPresupuesto === false ? '<br>Pasa de tu presupuesto' : ''}</small></button></li>`).join('') || '<li><p>Ninguna receta de este momento cumple tus restricciones. Prueba "Con lo que tengo en casa".</p></li>'}</ul>
   </section>
   <section class="tarjeta"><h2>Miza AI</h2>${listaConsejos()}
-    ${!abierta('gemini') ? candado('gemini') : estado.ajustes.geminiKey ? `<form data-enviar="preguntar"><label>Pregúntale a Gemini<textarea id="ia-texto" name="texto" required maxlength="1000" placeholder="¿Qué ceno con 40 pesos y mucha proteína?"></textarea></label><button class="boton principal">Preguntar</button></form><small>Tu pregunta y tus metas de hoy se envían a Google.</small>` : '<small>Funciona sin internet con tus propios datos. Para hacerle preguntas, conecta tu clave de Gemini en Perfil.</small>'}
+    ${!abierta('gemini') ? candado('gemini') : estado.ajustes.geminiKey ? `<form data-enviar="preguntar"><label>Pregúntale a Gemini<textarea id="ia-texto" name="texto" required maxlength="1000" placeholder="¿Qué ceno con 40 pesos y mucha proteína?"></textarea></label><button class="boton principal">Preguntar</button></form><small>Tu pregunta, tus metas de hoy y tus gustos de comida se envían a Google.</small>` : '<small>Funciona sin internet con tus propios datos. Para hacerle preguntas, conecta tu clave de Gemini en Perfil.</small>'}
     <div class="respuesta" id="ia-respuesta" aria-live="polite">${esc(respuesta)}</div>
   </section>`;
 }
+
+function renderIdea() {
+  const x = idea.plato;
+  if (x.error) return `<p class="aviso">${esc(x.error)}${x.excluidos?.length ? ` Dejé fuera: ${esc(x.excluidos.join(', '))}.` : ''}${x.sinReconocer?.length ? ` No reconocí: ${esc(x.sinReconocer.join(', '))}.` : ''}</p>`;
+  return `<div class="aviso" id="idea"><h3>${esc(x.nombre)}</h3><strong>≈ ${num(x.kcal)} kcal · ${num(x.proteina)} g de proteína</strong>
+    <ul class="tecnica" style="margin:8px 0">${x.usa.map((i) => `<li>${esc(i.nombre)}: ${esc(i.cantidad)}</li>`).join('')}${x.agrega.map((i) => `<li>${esc(i.nombre)}: ${esc(i.cantidad)} <small>(${i.loTienes ? 'de tu despensa' : 'te sugiero agregarlo'})</small></li>`).join('')}</ul>
+    <ol class="tecnica">${x.pasos.map((i) => `<li>${esc(i)}</li>`).join('')}</ol>
+    ${x.nota ? `<p>${esc(x.nota)}</p>` : ''}${x.excluidos.length ? `<p>Dejé fuera por tus restricciones: ${esc(x.excluidos.join(', '))}.</p>` : ''}${x.sinReconocer.length ? `<p>No reconocí: ${esc(x.sinReconocer.join(', '))}.</p>` : ''}
+    <div class="grupo" style="margin-top:8px"><button class="boton" style="background:var(--panel)" data-accion="otra-idea">Otra idea</button><button class="boton principal crece" data-accion="comer-idea">La comí: registrar</button></div></div>`;
+}
+const pensar = (texto, momento, variante) => { idea = { texto, momento, variante, plato: crearConLoQueTengo(texto, estado, { momento, variante }) }; };
+envios['con-lo-que-tengo'] = (d) => { pensar(d.texto.trim(), d.momento, 0); pintar(); };
+acciones['otra-idea'] = () => { pensar(idea.texto, idea.momento, idea.variante + 1); pintar(); };
+acciones['comer-idea'] = () => {
+  const { nombre, kcal, proteina, momento } = idea.plato;
+  idea = null;
+  agregar({ nombre, kcal, proteina, momento });
+};
 
 function renderAnalisis() {
   const m = calcularMacros(estado.perfil);
@@ -104,9 +134,9 @@ acciones.momento = (el) => { filtro = el.dataset.valor; propuestas = null; pinta
 acciones.proponer = () => {
   const m = calcularMacros(estado.perfil);
   const falta = m ? m.proteina - totales().proteina : 30;
-  const lista = RECETAS.filter((r) => r.momento === momentoAhora());
+  const lista = recomendarRecetas(RECETAS.filter((r) => r.momento === momentoAhora()), estado);
   // Con mucha proteína pendiente se priorizan las recetas más proteicas; siempre con algo de variedad.
-  propuestas = lista.map((r) => [r, (falta > 25 ? r.proteina / 10 : -r.kcal / 150) - r.costo / 30 + Math.random() * 3]).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([r]) => r);
+  propuestas = lista.map((r) => [r, (falta > 25 ? r.proteina / 10 : -r.kcal / 150) - r.costo / 30 + (r.gusta ? 2 : 0) + r.tengo.length + (r.dentroPresupuesto ? 2 : 0) + Math.random() * 3]).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([r]) => r);
   pintar();
 };
 acciones.receta = (el) => {
@@ -127,7 +157,7 @@ envios.preguntar = async (d, f) => {
   boton.textContent = 'Pensando…';
   const m = calcularMacros(estado.perfil);
   const t = totales();
-  const contexto = `Eres Miza AI, asistente de nutrición y hábitos. Responde en español de México, breve, práctico y económico. No des diagnósticos médicos ni recomiendes dietas extremas.${m ? ` Meta diaria: ${m.kcal} kcal y ${m.proteina} g de proteína. Hoy lleva ${Math.round(t.kcal)} kcal y ${Math.round(t.proteina)} g.` : ''}`;
+  const contexto = `Eres Miza AI, asistente de nutrición y hábitos. Responde en español de México, breve, práctico y económico. No des diagnósticos médicos ni recomiendes dietas extremas.${m ? ` Meta diaria: ${m.kcal} kcal y ${m.proteina} g de proteína. Hoy lleva ${Math.round(t.kcal)} kcal y ${Math.round(t.proteina)} g.` : ''} Objetivo: ${nombreObjetivo(estado.perfil)}. Le gusta: ${[...estado.alimentacion.gustos, estado.alimentacion.gustosOtro].filter(Boolean).join(', ') || 'sin dato'}. Evita: ${[estado.alimentacion.evita, estado.perfil.restriccionesOtro, ...RESTRICCIONES_COMIDA.filter(([id]) => estado.perfil.restricciones.includes(id)).map(([, n]) => n)].filter(Boolean).join(', ') || 'nada indicado'}.`;
   try {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(estado.ajustes.geminiModelo)}:generateContent`, {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': estado.ajustes.geminiKey }, signal: AbortSignal.timeout(45000),

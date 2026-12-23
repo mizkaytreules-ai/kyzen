@@ -106,11 +106,15 @@ const escenarios = {
     await p.captura('paso-2');
     await marcar('objetivo', 'definicion');
     await p.cargar();
-    assert.match(await plano(), /Paso 2 de 4/, 'el cuestionario se retoma al recargar');
+    assert.match(await plano(), /Paso 2 de 5/, 'el cuestionario se retoma al recargar');
     await marcar('objetivo', 'definicion'); await p.enviar('paso');
     await p.captura('paso-3');
     await marcar('entorno', 'casa'); await p.poner('#b-dias', 4); await p.enviar('paso');
     await p.captura('paso-4');
+    await p.sinDesborde('paso 4');
+    assert.match(await plano(), /Qué comidas y snacks te gustan más[\s\S]*NO te gustan[\s\S]*sueles tener en casa/);
+    await p.enviar('paso');
+    await p.captura('paso-5');
     await marcar('habito', 'biblia');
     await marcar('horario', 'noche');
     await p.c('Emulation.setDeviceMetricsOverride', { width: 320, height: 640, deviceScaleFactor: 1, mobile: true });
@@ -211,12 +215,117 @@ const escenarios = {
     await p.sinDesborde('inicio de usuario nuevo');
     await p.captura('inicio-nuevo');
   },
+  async 'respuestas abiertas, gustos, energía y Espejo'(p) {
+    const plano = () => p.js('document.querySelector("#vista").innerText');
+    const marcar = (nombre, valor) => p.clic(`[name="${nombre}"][value="${valor}"]`);
+    const otro = async (nombre, texto) => {
+      await marcar(nombre, 'otro');
+      assert.ok(await p.js(`getComputedStyle(document.querySelector('[name="${nombre}Otro"]')).display !== 'none'`), `se despliega el campo de ${nombre}`);
+      await p.poner(`[name="${nombre}Otro"]`, texto);
+    };
+    await p.cargar();
+    await p.poner('#a-nombre', 'Leo'); await p.poner('#a-usuario', 'leo'); await p.poner('#a-clave', '1234'); await p.enviar('crear-cuenta');
+    await p.hasta('!!document.querySelector("#b-peso")');
+    await p.poner('#b-peso', 80); await p.poner('#b-estatura', 180); await p.poner('#b-edad', 30);
+    assert.equal(await p.js('getComputedStyle(document.querySelector("[name=sexoOtro]")).display'), 'none', 'el campo libre empieza oculto');
+    await otro('sexo', 'Prefiero no decir'); await otro('complexion', 'Atlética'); await p.enviar('paso');
+    await marcar('objetivo', 'otro'); await p.enviar('paso');
+    assert.match(await plano(), /Paso 2 de 5/, 'no avanza con "Otro" vacío');
+    await otro('objetivo', 'Correr 10 km <b>'); await p.captura('otro'); await p.enviar('paso');
+    await otro('entorno', 'Parque'); await marcar('cuerpo', 'rodilla'); await otro('cuerpo', 'muñeca'); await p.enviar('paso');
+    await marcar('gustos', await p.js('document.querySelector("[name=gustos]").value')); await otro('gustos', 'pozole');
+    await p.poner('[name="evita"]', 'atún, cebolla'); await marcar('comida', 'sin-lacteos'); await otro('comida', 'alergia a la piña');
+    await otro('despensa', 'lentejas'); await otro('presupuesto', '50 pesos');
+    for (const ancho of [320, 390]) { await p.c('Emulation.setDeviceMetricsOverride', { width: ancho, height: 844, deviceScaleFactor: 1, mobile: true }); await p.sinDesborde(`gustos a ${ancho}px`); }
+    await p.enviar('paso');
+    // Volver atrás conserva lo escrito
+    await p.clic('[data-accion="paso-atras"]');
+    assert.equal(await p.js('document.querySelector("[name=gustosOtro]").value'), 'pozole');
+    await p.enviar('paso');
+    await otro('habito', 'Tender la cama, Leer 10 minutos'); await otro('horario', '6:30 am'); await p.enviar('paso');
+    assert.match(await plano(), /Correr 10 km <b>/);
+    await p.captura('plan-otro');
+    await p.clic('[data-accion="empezar"]');
+    await p.cargar();
+    let e = await p.guardado();
+    const { perfil: q, alimentacion: a } = e;
+    assert.deepEqual([q.sexoOtro, q.complexionOtro, q.objetivoOtro, q.entornoOtro, q.lesionOtro, q.restriccionesOtro, q.horarioOtro], ['Prefiero no decir', 'Atlética', 'Correr 10 km <b>', 'Parque', 'muñeca', 'alergia a la piña', '6:30 am']);
+    assert.deepEqual([...q.restricciones].sort(), ['rodilla', 'sin-lacteos']);
+    assert.deepEqual([a.gustosOtro, a.evita, a.despensaOtro, a.presupuestoOtro, a.gustos.length], ['pozole', 'atún, cebolla', 'lentejas', '50 pesos', 1]);
+    assert.deepEqual([e.recordatorios.entreno.horas, e.recordatorios.habitos.horas], [['06:30'], ['08:00']]);
+    assert.deepEqual(e.habitos.map((h) => h.nombre).slice(-2), ['Tender la cama', 'Leer 10 minutos']);
+    // A) Energía
+    await p.captura('energia-normal');
+    await p.clic('[data-accion="energia"][data-valor="supervivencia"]');
+    assert.match(await plano(), /5 minutos: Tender la cama[\s\S]*\+10 XP/);
+    await p.captura('supervivencia');
+    await p.clic('[data-accion="rutina-5"]');
+    await p.hasta('!!document.querySelector("[data-accion=hacer-minima]")');
+    await p.captura('rutina-5');
+    await p.clic('[data-accion="hacer-minima"]');
+    assert.equal(xp(await p.guardado()), 50, 'rutina mínima 30 + hábito mínimo 20');
+    await p.ir('inicio');
+    assert.match(await plano(), /racha de hoy ya está a salvo/);
+    assert.match(await plano(), /🔥 1/);
+    await p.clic('[data-accion="energia"][data-valor="guerra"]');
+    for (const h of e.habitos.filter((x) => x.id !== 'entrenar')) await p.clic(`[data-accion="habito-hoy"][data-valor="${h.id}"]`);
+    assert.equal(xp(await p.guardado()), 50 + 20 + 20 + 20 + 30, 'bono por completar todo en Modo Guerra');
+    await p.captura('guerra');
+    await p.clic('[data-accion="habito-hoy"][data-valor="agua"]');
+    assert.equal(xp(await p.guardado()), 90, 'el bono se retira si deja de cumplirse');
+    // B) Con lo que tengo en casa y recetas según gustos
+    await p.js('document.querySelector("#hoja").open && document.querySelector("#hoja").close()');
+    await p.ir('fitness');
+    await p.clic('[data-accion="pestana"][data-valor="nutricion"]');
+    for (const m of ['desayuno', 'comida', 'cena', 'snack']) {
+      await p.clic(`[data-accion="momento"][data-valor="${m}"]`);
+      for (const id of await p.js('[...document.querySelectorAll("[data-accion=receta]")].map(x=>x.dataset.valor)')) {
+        await p.clic(`[data-accion="receta"][data-valor="${id}"]`);
+        assert.doesNotMatch(await p.js('document.querySelector("#hoja ul").textContent'), /at[uú]n|cebolla|queso|leche|yogur|panela|reques[oó]n/i, `receta ${id} respeta lo evitado`);
+        await p.clic('[data-accion="cerrar-hoja"]');
+      }
+    }
+    await p.poner('#k-texto', 'huevo, tortilla, queso'); await p.poner('#k-momento', 'cena'); await p.enviar('con-lo-que-tengo');
+    assert.match(await p.texto('#idea'), /Huevo[\s\S]*Dejé fuera por tus restricciones: .*queso/i);
+    await p.js('document.querySelector("#idea").scrollIntoView({block:"center"})');
+    await p.captura('idea');
+    await p.clic('[data-accion="otra-idea"]');
+    await p.clic('[data-accion="comer-idea"]');
+    e = await p.guardado();
+    const comida = Object.values(e.dias).at(-1).comidas[0];
+    assert.ok(comida.kcal >= 300 && comida.proteina >= 15 && comida.momento === 'cena', JSON.stringify(comida));
+    await p.poner('#k-texto', 'xyz'); await p.enviar('con-lo-que-tengo');
+    assert.match(await plano(), /xyz|reconoc/i);
+    // C) Espejo: primero sin datos, luego con 24 días donde dormir bien coincide con cumplir más
+    await p.ir('progreso');
+    assert.match(await p.texto('#espejo'), /Registra \d días? más/);
+    await p.js(`(()=>{const k='kyzen:'+JSON.parse(localStorage['kyzen-cuentas']).activa; const e=JSON.parse(localStorage[k]); const d=new Date();
+      for(let i=1;i<=24;i++){const x=new Date(d.getFullYear(),d.getMonth(),d.getDate()-i); const f=[x.getFullYear(),String(x.getMonth()+1).padStart(2,'0'),String(x.getDate()).padStart(2,'0')].join('-'); const bien=i%2===0;
+        const h={}; e.habitos.slice(0,bien?4:1).forEach(y=>{h[y.id]='hecho'}); e.dias[f]={xp:{a:10},habitos:h,sueno:bien?8:5,agua:bien?12:2,checkin:{animo:bien?5:3,pilares:{},reflexion:''},comidas:[]};}
+      e.modificado=Date.now()+9e5; localStorage[k]=JSON.stringify(e);})()`);
+    await p.cargar('#progreso');
+    assert.match(await p.texto('#espejo'), /sue[ñn]o|dorm/i);
+    assert.match(await p.texto('#espejo'), /24 días/);
+    await p.js('document.querySelector("#espejo").scrollIntoView({block:"center"})');
+    await p.captura('espejo');
+    // Editar gustos después y repetir el cuestionario sin perder avance
+    const antes = xp(await p.guardado());
+    await p.ir('perfil');
+    await p.clic('[data-accion="gustos"]');
+    await p.poner('#hoja [name="evita"]', 'pollo'); await p.enviar('gustos');
+    assert.equal((await p.guardado()).alimentacion.evita, 'pollo');
+    await p.clic('[data-accion="repetir-cuestionario"]');
+    for (let i = 0; i < 5; i++) await p.enviar('paso');
+    await p.clic('[data-accion="empezar"]');
+    e = await p.guardado();
+    assert.equal(xp(e), antes); assert.equal(e.habitos.length, 4); assert.equal(e.perfil.objetivoOtro, 'Correr 10 km <b>');
+  },
   async 'invitado que crea cuenta y conserva su avance'(p) {
     await p.cargar();
     await p.clic('[data-accion="invitado"]');
     await p.hasta('!!document.querySelector("#b-peso")');
     await p.poner('#b-peso', 60); await p.poner('#b-estatura', 165); await p.poner('#b-edad', 16); await p.enviar('paso');
-    await p.enviar('paso'); await p.enviar('paso');
+    await p.enviar('paso'); await p.enviar('paso'); await p.enviar('paso');
     await p.clic('[name="habito"][value="biblia"]'); await p.enviar('paso');
     assert.match(await p.texto(), /menor de 18/);
     await p.clic('[data-accion="empezar"]');

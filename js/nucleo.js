@@ -1,6 +1,7 @@
 // Núcleo: pintado de vistas, navegación, XP y temporizador.
 import { estado, guardar, darXP, quitarXP, dia, sesion } from './almacen.js';
 import { nivelDesdeXP, temaDeNivel, xpTotal, xpAcumulado, TEMAS } from './logica/niveles.js';
+import { habitoDelDia, BONO_GUERRA } from './logica/energia.js';
 import { FUNCIONES, desbloqueada, temaDisponible, nuevasEntre } from './logica/desbloqueos.js';
 import { $, $$, icono, logo, toast, abrirHoja, prepararAudio, alertaSonora, esc } from './ui.js';
 
@@ -104,8 +105,15 @@ export function marcarHabito(id, valor, fecha) {
   if (!h) return 0;
   const d = dia(fecha);
   if (valor) d.habitos[id] = valor; else delete d.habitos[id];
-  if (valor === 'hecho') return darXP(`h:${id}`, h.xp, fecha);
-  quitarXP(`h:${id}`, fecha);
+  if (valor !== 'hecho') quitarXP(`h:${id}`, fecha);
+  const ganado = valor === 'hecho' ? darXP(`h:${id}`, habitoDelDia(h, d.energia).xp, fecha) : 0;
+  return ganado + revisarBono(fecha);
+}
+/** Modo Guerra: bono por completar todos los hábitos del día. Se retira si deja de cumplirse. */
+export function revisarBono(fecha) {
+  const d = dia(fecha);
+  if (d.energia === 'guerra' && estado.habitos.length && estado.habitos.every((h) => d.habitos[h.id] === 'hecho')) return darXP('guerra', BONO_GUERRA, fecha);
+  quitarXP('guerra', fecha);
   return 0;
 }
 

@@ -45,7 +45,7 @@ export function recomendaciones(estado, hoy = claveFecha()) {
   const comidas = dia.comidas ?? [];
   const falta = macros ? Math.round(macros.proteina - comidas.reduce((s, c) => s + (c.proteina || 0), 0)) : 0;
   if (comidas.length && falta > 15) {
-    agregar('🍳', 'Te faltan ' + falta + ' g de proteína', 'Huevo, atún, pollo o frijoles son opciones baratas para completarla.', 'fitness');
+    agregar('🍳', 'Te faltan ' + falta + ' g de proteína', 'En Nutrición tienes ideas según tus gustos y lo que hay en tu casa.', 'fitness');
   }
   const ultimo = entrenos.map(e => e.fecha).filter(f => f <= hoy).sort().at(-1);
   if (ultimo && ultimo < sumarDias(hoy, -2) && !dia.descarga) {

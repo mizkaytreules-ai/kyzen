@@ -1,7 +1,7 @@
-import { estado, darXP, quitarXP, nuevoId, sesion } from '../almacen.js';
+import { estado, dia, darXP, quitarXP, nuevoId, sesion } from '../almacen.js';
 import { EJERCICIOS, GRUPOS } from '../datos/ejercicios.js';
 import { claveFecha, semanaDe } from '../logica/fechas.js';
-import { ejerciciosDe, reemplazos, generarRutina, ultimoRegistro, sugerencia, calcularPRs } from '../logica/entrenos.js';
+import { ejerciciosDe, reemplazos, generarRutina, rutinaMinima, ultimoRegistro, sugerencia, calcularPRs } from '../logica/entrenos.js';
 import { vistas, acciones, envios, cambios, cabecera, pintar, cambiar, marcarHabito, iniciarReloj, abierta, candado, protegida } from '../nucleo.js';
 import { $, esc, num, segmentos, opciones, abrirHoja, cerrarHoja, toast, fechaCorta } from '../ui.js';
 import { renderNutricion } from './nutricion.js';
@@ -18,7 +18,8 @@ let lista = false;
 function prepararUI() {
   if (lista) return;
   lista = true;
-  ui.entorno = estado.perfil.entorno === 'casa' ? 'casa' : 'gym';
+  ui.entorno = ['casa', 'otro'].includes(estado.perfil.entorno) ? 'casa' : 'gym';
+  if (dia().energia === 'guerra') ui.minutos = 60;
   try {
   const g = JSON.parse(localStorage.getItem(claveRutina()));
   if (g) ui = { ...ui, entorno: g.entorno === 'casa' ? 'casa' : 'gym', minutos: Number(g.minutos) || 40, enfoque: String(g.enfoque), rutina: g.fecha === claveFecha() && Array.isArray(g.rutina) ? g.rutina.filter((r) => ej(r.ejercicioId)) : [] };
@@ -39,6 +40,28 @@ vistas.fitness = {
   },
 };
 
+const minima = () => rutinaMinima({ semilla: claveFecha(), restricciones: estado.perfil.restricciones });
+function renderMinima() {
+  const hecha = deHoy().length > 0;
+  return `<section class="tarjeta todo"><h2>🛡️ Rutina de 5 minutos</h2><p>Sin material y a ritmo suave. Con esto tu día cuenta.</p>
+    <ol class="tecnica">${minima().map((r) => `<li>${esc(nombre(r.ejercicioId))}: ${r.series} × ${r.reps} · descansa ${r.descanso} s</li>`).join('')}</ol>
+    <button class="boton principal" data-accion="hacer-minima" ${hecha ? 'disabled' : ''}>${hecha ? '✓ Ya entrenaste hoy' : 'La completé · +30 XP'}</button></section>`;
+}
+function cuidados() {
+  const p = estado.perfil;
+  const zonas = p.restricciones.filter((r) => ['rodilla', 'hombro', 'espalda'].includes(r));
+  const partes = [];
+  if (p.entorno === 'otro' && ui.entorno === 'casa') partes.push(`Para "${p.entornoOtro}" generamos solo peso corporal.`);
+  if (zonas.length) partes.push(`Evitamos los movimientos que más cargan: ${zonas.join(', ')}.`);
+  if (p.lesionOtro) partes.push(`Ten en cuenta: ${p.lesionOtro}.`);
+  return partes.length ? `<small>${esc(partes.join(' '))}</small>` : '';
+}
+acciones['hacer-minima'] = () => cambiar(() => {
+  if (deHoy().length) return 0;
+  estado.entrenos.push({ id: nuevoId(), fecha: claveFecha(), entorno: 'casa', series: minima().map((r) => ({ ejercicioId: r.ejercicioId, reps: r.reps, peso: 0, rpe: 6 })) });
+  return darXP('entreno', 30) + marcarHabito('entrenar', 'hecho', claveFecha());
+}, { mensaje: 'Racha a salvo' });
+
 function renderEntrenar() {
   const disponibles = ejerciciosDe(ui.entorno);
   if (!disponibles.some((e) => e.id === ui.ejercicio)) ui.ejercicio = disponibles[0].id;
@@ -50,12 +73,13 @@ function renderEntrenar() {
   const semana = semanaDe(claveFecha());
   const dias = new Set(estado.entrenos.filter((t) => semana.includes(t.fecha)).map((t) => t.fecha)).size;
   const cambiarPor = abierta('reemplazos') ? '⇄' : '🔒';
-  return `
+  return `${dia().energia === 'supervivencia' ? renderMinima() : ''}
   <section class="tarjeta"><div class="fila"><h2>Arma tu rutina</h2><span class="chip">Semana: ${dias}/${estado.perfil.diasSemana} días</span></div>
     ${segmentos('entorno', [['gym', 'Gimnasio Completo'], ['casa', 'En Casa']], ui.entorno)}
     ${ui.entorno === 'casa' ? '<small>Pesas y peso corporal</small>' : ''}
     ${segmentos('minutos', [[20, '20 min'], [40, '40 min'], [60, '60 min']], ui.minutos)}
     ${segmentos('enfoque', [['completo', 'Completo'], ['superior', 'Superior'], ['inferior', 'Inferior']], ui.enfoque)}
+    ${cuidados()}
     <button class="boton principal" data-accion="generar">${ui.rutina.length ? 'Generar otra rutina' : 'Generar rutina'}</button>
     ${ui.rutina.length ? `<ol class="lista">${ui.rutina.map((r) => { const llevo = hoy.filter((s) => s.ejercicioId === r.ejercicioId).length;
     return `<li class="fila"><button class="enlace crece" data-accion="elegir" data-valor="${esc(r.ejercicioId)}" data-descanso="${Number(r.descanso)}">${llevo >= r.series ? '✓ ' : ''}${esc(nombre(r.ejercicioId))}<br><small>${Number(r.series)} × ${esc(r.reps)} · descanso ${Number(r.descanso)} s · llevas ${llevo}</small></button><button class="redondo" data-accion="reemplazar" data-valor="${esc(r.ejercicioId)}" data-rutina="1" aria-label="Reemplazar ${esc(nombre(r.ejercicioId))}">${cambiarPor}</button></li>`; }).join('')}</ol>` : ''}
@@ -116,7 +140,7 @@ acciones.enfoque = (el) => { ui.enfoque = el.dataset.valor; pintar(); };
 acciones.descanso = (el) => { ui.descanso = Number(el.dataset.valor); pintar(); };
 acciones.descansar = () => iniciarReloj(ui.descanso, 'Descanso');
 acciones.generar = () => {
-  ui.rutina = generarRutina({ entorno: ui.entorno, minutos: ui.minutos, enfoque: ui.enfoque, semilla: Date.now() });
+  ui.rutina = generarRutina({ entorno: ui.entorno, minutos: ui.minutos, enfoque: ui.enfoque, semilla: Date.now(), restricciones: estado.perfil.restricciones, soloCorporal: estado.perfil.entorno === 'otro' && ui.entorno === 'casa' });
   if (ui.rutina[0]) { ui.ejercicio = ui.rutina[0].ejercicioId; ui.descanso = ui.rutina[0].descanso; }
   recordarRutina();
   pintar({ limpio: true });
@@ -157,7 +181,10 @@ envios.serie = (d) => {
     let t = deHoy().find((x) => x.entorno === ui.entorno);
     if (!t) { t = { id: nuevoId(), fecha: claveFecha(), entorno: ui.entorno, series: [] }; estado.entrenos.push(t); }
     t.series.push(serie);
-    return darXP('entreno', 60) + marcarHabito('entrenar', 'hecho', claveFecha());
+    // Si hoy ya contaba la rutina mínima (30 XP), un entreno normal completa la diferencia.
+    const previo = dia().xp.entreno ?? 0;
+    dia().xp.entreno = 60;
+    return 60 - previo + marcarHabito('entrenar', 'hecho', claveFecha());
   }, { mensaje: 'Serie guardada' });
   const ahora = calcularPRs(estado.entrenos).find((p) => p.ejercicioId === serie.ejercicioId);
   if (antes && (ahora.e1rm > antes.e1rm || (!ahora.e1rm && ahora.reps > antes.reps))) toast('🏆 ¡Nuevo récord personal!');

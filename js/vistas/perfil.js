@@ -6,7 +6,7 @@ import { TEMAS } from '../logica/niveles.js';
 import { actividadPorDias } from '../logica/plan.js';
 import { vistas, acciones, envios, cambios, cabecera, nivelActual, pintar, cambiar, abierta, candado, temaAbierto, temaActivo } from '../nucleo.js';
 import { $, esc, logo, opciones, toast, abrirHoja, cerrarHoja } from '../ui.js';
-import { OBJETIVOS } from './nutricion.js';
+import { OBJETIVOS, conOpcionOtro } from './nutricion.js';
 
 const ESTILO = { inicio: 'Blanco y morado', disciplina: 'Blanco y azul eléctrico', profesional: 'Negro y plata', crecimiento: 'Negro y esmeralda', imparable: 'Negro y dorado', elite: 'Cristal y diamante' };
 let instalar = null;
@@ -46,9 +46,11 @@ vistas.perfil = {
     <section class="tarjeta"><h2>Tus datos</h2><form data-enviar="perfil">
       <label>Nombre<input id="p-nombre" name="nombre" required maxlength="40" value="${esc(p.nombre)}"></label>
       <div class="campos"><label>Peso (kg)<input id="p-peso" name="peso" type="number" inputmode="decimal" step="any" min="25" max="350" value="${p.peso ?? ''}"></label><label>Estatura (cm)<input id="p-estatura" name="estatura" type="number" inputmode="numeric" min="100" max="250" value="${p.estatura ?? ''}"></label><label>Edad<input id="p-edad" name="edad" type="number" inputmode="numeric" min="10" max="110" value="${p.edad ?? ''}"></label>
-      <label>Complexión<select id="p-complexion" name="complexion">${opciones(COMPLEXIONES, p.complexion)}</select></label><label>Entrenas en<select id="p-entorno" name="entorno">${opciones(ENTORNOS, p.entorno)}</select></label>
-      <label>Sexo (para el cálculo)<select id="p-sexo" name="sexo">${opciones([['h', 'Hombre'], ['m', 'Mujer']], p.sexo)}</select></label><label>Objetivo<select id="p-objetivo" name="objetivo">${opciones(OBJETIVOS, p.objetivo)}</select></label><label>Días de entreno a la semana<input id="p-dias" name="diasSemana" type="number" inputmode="numeric" min="1" max="7" required value="${p.diasSemana}"></label><label>Vasos de agua al día<input id="p-agua" name="metaAgua" type="number" inputmode="numeric" min="1" max="20" required value="${p.metaAgua}"></label></div>
-      <button class="boton principal">Guardar datos</button></form></section>
+      <label>Complexión<select id="p-complexion" name="complexion">${opciones(conOpcionOtro(COMPLEXIONES, p.complexionOtro), p.complexion)}</select></label><label>Entrenas en<select id="p-entorno" name="entorno">${opciones(conOpcionOtro(ENTORNOS, p.entornoOtro), p.entorno)}</select></label>
+      <label>Sexo (para el cálculo)<select id="p-sexo" name="sexo">${opciones(conOpcionOtro([['h', 'Hombre'], ['m', 'Mujer']], p.sexoOtro), p.sexo)}</select></label><label>Objetivo<select id="p-objetivo" name="objetivo">${opciones(conOpcionOtro(OBJETIVOS, p.objetivoOtro), p.objetivo)}</select></label><label>Días de entreno a la semana<input id="p-dias" name="diasSemana" type="number" inputmode="numeric" min="1" max="7" required value="${p.diasSemana}"></label><label>Vasos de agua al día<input id="p-agua" name="metaAgua" type="number" inputmode="numeric" min="1" max="20" required value="${p.metaAgua}"></label></div>
+      <button class="boton principal">Guardar datos</button></form>
+      <button class="boton" data-accion="gustos">Mis gustos y despensa</button>
+      <button class="boton" data-accion="repetir-cuestionario">Repetir el cuestionario</button><small>Conservas tu nivel, racha y registros.</small></section>
     <section class="tarjeta"><h2>Respaldo</h2><p>Tus datos viven solo en este dispositivo. Exporta aquí e importa en tu celular, iPad o laptop.</p>
       <button class="boton principal" data-accion="exportar">Exportar Respaldo (.json)</button>
       <button class="boton" data-accion="elegir-archivo">Importar Respaldo (.json)</button><input id="archivo" type="file" accept=".json,application/json" data-cambio="archivo" hidden>

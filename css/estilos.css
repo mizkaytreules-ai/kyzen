@@ -158,7 +158,7 @@ details summary { min-height: 44px; display: flex; align-items: center; cursor: 
 #vista.privada { max-width: 480px; min-height: 100dvh; grid-template-columns: minmax(0, 1fr); align-content: center; padding-bottom: 32px; }
 .portada { text-align: center; display: grid; justify-items: center; gap: 8px; padding: 8px 0; }
 .portada h1 { font-size: 2.1rem; letter-spacing: .12em; }
-.pasos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.pasos { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
 .pasos i { height: 6px; border-radius: 6px; background: var(--panel2); }
 .pasos .hecho { background: var(--acento); }
 fieldset { border: 0; padding: 0; min-width: 0; display: grid; gap: 8px; }
@@ -174,3 +174,8 @@ legend { padding: 0 0 8px; font-size: .92rem; font-weight: 650; color: var(--tex
 .fila > .fija { flex: none; }
 .enlinea .eleccion { padding: 10px; gap: 8px; overflow-wrap: normal; }
 .horas { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+.enlinea .entera, .enlinea .texto-otro { grid-column: 1 / -1; }
+.texto-otro { display: none; }
+fieldset:has([value='otro']:checked) .texto-otro { display: block; }
+.enlinea.dos { grid-template-columns: repeat(auto-fill, minmax(135px, 1fr)); }
+.energia .segmentos button { display: grid; justify-items: center; gap: 2px; padding-inline: 2px; font-size: .82rem; }

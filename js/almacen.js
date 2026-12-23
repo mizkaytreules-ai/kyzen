@@ -3,7 +3,7 @@ import { claveFecha } from './logica/fechas.js';
 import { recordatoriosPorHorario, TIPOS } from './logica/recordatorios.js';
 
 const CLAVE = 'kyzen';
-export const VERSION_ESTADO = 2;
+export const VERSION_ESTADO = 3;
 
 export const HABITOS = [
   { id: 'biblia', nombre: 'Tiempo espiritual / Leer Biblia', icono: '📖', xp: 40, pilar: 'espiritual' },
@@ -22,10 +22,16 @@ const SUPLEMENTOS = [
   { id: 'multi', nombre: 'Multivitamínico' },
 ];
 
+// Respuestas escritas por el usuario al elegir "Otro".
+const TEXTOS_OTRO = ['sexoOtro', 'complexionOtro', 'objetivoOtro', 'entornoOtro', 'horarioOtro', 'restriccionesOtro', 'lesionOtro'];
+const RESTRICCIONES = ['vegetariana', 'sin-lacteos', 'sin-gluten', 'sin-cacahuate', 'sin-mariscos', 'rodilla', 'hombro', 'espalda'];
+
 export const estadoInicial = () => ({
   version: VERSION_ESTADO,
   modificado: 0,
-  perfil: { nombre: 'Invitado', peso: null, estatura: null, edad: null, sexo: 'h', complexion: 'media', objetivo: 'disciplina', entorno: 'ambos', diasSemana: 3, actividad: 'moderada', metaAgua: 8 },
+  perfil: { nombre: 'Invitado', peso: null, estatura: null, edad: null, sexo: 'h', complexion: 'media', objetivo: 'disciplina', entorno: 'ambos', diasSemana: 3, actividad: 'moderada', metaAgua: 8,
+    horario: 'tarde', restricciones: [], ...Object.fromEntries(TEXTOS_OTRO.map((k) => [k, ''])) },
+  alimentacion: { gustos: [], gustosOtro: '', evita: '', despensa: [], despensaOtro: '', presupuesto: 'medio', presupuestoOtro: '' },
   bienvenida: { completada: false, paso: 1 },
   recordatorios: recordatoriosPorHorario('tarde'),
   ajustes: { tema: null, sonido: true, creador: false, geminiKey: '', geminiModelo: 'gemini-2.5-flash' },
@@ -59,6 +65,8 @@ export function normalizar(crudo) {
   const a = esObjeto(crudo.ajustes) ? crudo.ajustes : {};
   const b = esObjeto(crudo.bienvenida) ? crudo.bienvenida : {};
   const r = esObjeto(crudo.recordatorios) ? crudo.recordatorios : {};
+  const al = esObjeto(crudo.alimentacion) ? crudo.alimentacion : {};
+  const ids = (v) => [...new Set((Array.isArray(v) ? v : []).filter((x) => ID.test(x)))].slice(0, 100);
   const dias = {};
   for (const [fecha, d] of Object.entries(crudo.dias)) {
     if (!FECHA.test(fecha) || !esObjeto(d)) continue;
@@ -83,6 +91,7 @@ export function normalizar(crudo) {
       agua: numero(d.agua, 0, 40, 0),
       suplementos: mapa(d.suplementos, (v) => v === true),
       sueno: numero(d.sueno, 0, 24),
+      energia: opcion(d.energia, ['supervivencia', 'normal', 'guerra'], null),
       descarga: d.descarga === true,
       pausas: numero(d.pausas, 0, 99, 0),
       avisos: Object.fromEntries(Object.entries(esObjeto(d.avisos) ? d.avisos : {}).filter(([k, v]) => /^[a-z]+@\d\d:\d\d$/.test(k) && v === true)),
@@ -93,12 +102,19 @@ export function normalizar(crudo) {
     modificado: numero(crudo.modificado, 0, Number.MAX_SAFE_INTEGER, 0),
     perfil: {
       nombre: texto(p.nombre, 40).trim() || 'Invitado', peso: numero(p.peso, 25, 350), estatura: numero(p.estatura, 100, 250), edad: numero(p.edad, 10, 110),
-      sexo: opcion(p.sexo, ['h', 'm'], 'h'), objetivo: opcion(p.objetivo, ['volumen', 'definicion', 'mantenimiento', 'disciplina'], 'mantenimiento'),
-      complexion: opcion(p.complexion, ['delgada', 'media', 'robusta'], 'media'), entorno: opcion(p.entorno, ['casa', 'gym', 'ambos'], 'ambos'), diasSemana: Math.round(numero(p.diasSemana, 1, 7, 3)),
+      sexo: opcion(p.sexo, ['h', 'm', 'otro'], 'h'), objetivo: opcion(p.objetivo, ['volumen', 'definicion', 'mantenimiento', 'disciplina', 'otro'], 'mantenimiento'),
+      complexion: opcion(p.complexion, ['delgada', 'media', 'robusta', 'otro'], 'media'), entorno: opcion(p.entorno, ['casa', 'gym', 'ambos', 'otro'], 'ambos'), diasSemana: Math.round(numero(p.diasSemana, 1, 7, 3)),
       actividad: opcion(p.actividad, ['ligera', 'moderada', 'alta'], 'moderada'), metaAgua: numero(p.metaAgua, 1, 20, 8),
+      horario: opcion(p.horario, ['manana', 'tarde', 'noche', 'otro'], 'tarde'), restricciones: ids(p.restricciones).filter((x) => RESTRICCIONES.includes(x)),
+      ...Object.fromEntries(TEXTOS_OTRO.map((k) => [k, texto(p[k])])),
+    },
+    alimentacion: {
+      gustos: ids(al.gustos), gustosOtro: texto(al.gustosOtro, 300), evita: texto(al.evita, 300), despensa: ids(al.despensa), despensaOtro: texto(al.despensaOtro, 300),
+      presupuesto: opcion(al.presupuesto, ['bajo', 'medio', 'libre', 'otro'], 'medio'), presupuestoOtro: texto(al.presupuestoOtro),
     },
     // Quien ya usaba la versión 1 conserva acceso a todo y no repite la bienvenida.
-    bienvenida: { completada: v1 || b.completada === true, paso: Math.round(numero(b.paso, 1, 5, 1)) },
+    bienvenida: { completada: v1 || b.completada === true, // En la versión 2 el paso 4 eran los hábitos; ahora es la comida, así que se retoma ahí.
+      paso: Math.round(numero(b.paso, 1, Number(crudo.version) >= 3 ? 6 : 4, 1)) },
     recordatorios: {
       activos: r.activos !== false,
       ...Object.fromEntries(TIPOS.map((t) => {
@@ -248,7 +264,7 @@ export const nuevoId = () => Date.now().toString(36) + Math.random().toString(36
 
 /** Devuelve el día (creándolo si falta) con todos sus campos. */
 export function dia(fecha = claveFecha()) {
-  const vacio = { xp: {}, habitos: {}, checkin: null, comidas: [], agua: 0, suplementos: {}, sueno: null, descarga: false, pausas: 0, avisos: {} };
+  const vacio = { xp: {}, habitos: {}, checkin: null, comidas: [], agua: 0, suplementos: {}, sueno: null, descarga: false, energia: null, pausas: 0, avisos: {} };
   return (estado.dias[fecha] = Object.assign(vacio, estado.dias[fecha]));
 }
 
