@@ -146,11 +146,19 @@ listo('al tocarla se abre Apuntes con los datos guardados');
 await clic('#nav [data-valor="perfil"]');
 await clic('[data-accion="tema"][data-valor="profesional"]');
 await js('scrollTo(0, 400)');
+// El emulador dibuja sin tarjeta gráfica y va atrasado respecto a la web: se mide hasta que se vea.
+const inicioTema = Date.now();
+let color;
+await hasta('barra de estado oscura', () => {
+  const crudo = execFileSync('adb', ['exec-out', 'screencap'], { maxBuffer: 1e8 });
+  const ancho = crudo.readUInt32LE(0);
+  const punto = 16 + 4 * (12 * ancho + Math.round(ancho * 0.4));
+  color = [...crudo.subarray(punto, punto + 3)];
+  return color.every((c) => c < 40);
+}, 20000).catch((e) => { throw new Error(`${e.message} Color: ${color}`); });
+console.log(`Barra ${color} tras ${Date.now() - inicioTema} ms`);
 await pausa(1500);
 captura('8-tema-oscuro');
-const crudo = execFileSync('adb', ['exec-out', 'screencap'], { maxBuffer: 1e8 });
-const punto = 16 + 4 * (12 * crudo.readUInt32LE(0) + Math.round(crudo.readUInt32LE(0) * 0.4));
-assert.ok([0, 1, 2].every((i) => crudo[punto + i] < 40), `barra de estado oscura: ${[...crudo.subarray(punto, punto + 3)]}`);
 listo('las barras siguen el tema');
 
 // 5) Actualizar encima conserva los datos
