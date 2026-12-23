@@ -45,7 +45,12 @@ async function conectar() {
     writeFileSync(`${capturas}/registro.txt`, registro);
     console.error('KYZEN se cerró sola:\n' + adb('logcat', '-d', '-b', 'crash', '-t', '80') + registro.split('\n').filter((l) => /app\.kyzen|FATAL|lowmemory|am_kill|am_proc_died|RenderProcess|chromium.*(ERR|FATAL)|Fatal signal/i.test(l)).slice(-40).join('\n'));
     // Si no respondía, la pila del hilo principal dice qué lo tenía ocupado.
-    try { adb('root'); adb('wait-for-device'); console.error(sh('for f in /data/anr/anr_*; do grep -A45 \'"main" prio\' $f; done').slice(-9000)); } catch (e) { console.error(`Sin trazas: ${e.message}`); }
+try {
+      adb('root'); adb('wait-for-device');
+      const traza = sh('cat $(ls -t /data/anr/anr_* | head -1)');
+      writeFileSync(`${capturas}/anr.txt`, traza);
+      for (const hilo of ['main', 'RenderThread', 'Chrome_InProcGpuThread', 'CrGpuMain', 'VizCompositorTh']) console.error(traza.match(new RegExp(`"${hilo}[^\\n]*\\n(?:.+\\n){1,32}`))?.[0] ?? `(sin ${hilo})`);
+    } catch (e) { console.error(`Sin trazas: ${e.message}`); }
     process.exit(1);
   };
   let n = 0;
@@ -98,6 +103,7 @@ const zona = await js(`(()=>{const n=document.querySelector('#nav').getBoundingC
 assert.ok(zona.abajo <= zona.alto + 1 && zona.ancho, JSON.stringify(zona));
 
 // 1) Notificaciones: el diálogo es de Android
+if (process.env.SIN_AUDIO) await js('window.AudioContext = class { constructor() { throw new Error("sin audio"); } }; 1').catch(() => {});
 await clic('#nav [data-valor="perfil"]');
 await clic('[data-accion="permiso-avisos"]');
 await hasta('diálogo de notificaciones', () => pantalla().includes('permissioncontroller'));
