@@ -12,7 +12,7 @@ const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 1e8 
 const sh = (c) => adb('shell', c);
 const captura = (n) => writeFileSync(`${capturas}/${n}.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1e8 }));
 const listo = (t) => console.log(`✓ ${t}`);
-async function hasta(que, f, ms = 30000) {
+async function hasta(que, f, ms = 60000) {
   const fin = Date.now() + ms;
   let ultimo;
   for (;;) {
@@ -60,6 +60,10 @@ const notificaciones = () => sh('dumpsys notification --noredact');
 
 adb('install', '-r', apk);
 sh('settings put global window_animation_scale 0');
+// Recién encendido, el emulador va saturado: se espera a que se calme y se ocultan los diálogos de otras apps.
+sh('settings put global hide_error_dialogs 1');
+await hasta('emulador en calma', () => Number(sh('cat /proc/loadavg').split(' ')[0]) < 4, 180000).catch(() => console.log('El emulador sigue cargado; se prueba así.'));
+sh('am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS');
 abrir();
 await conectar();
 await pausa(1500);
