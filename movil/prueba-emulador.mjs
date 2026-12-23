@@ -29,6 +29,7 @@ async function tocar(id) {
 }
 
 let js;
+let cierreEsperado = false;
 const errores = [];
 async function conectar() {
   const pid = await hasta('proceso', () => sh(`pidof ${ID}`).trim());
@@ -36,6 +37,15 @@ async function conectar() {
   const url = await hasta('WebView', async () => (await (await fetch('http://127.0.0.1:9333/json')).json()).find((t) => t.type === 'page' && t.url.startsWith('https://localhost'))?.webSocketDebuggerUrl);
   const ws = new WebSocket(url);
   await new Promise((ok, mal) => { ws.onopen = ok; ws.onerror = mal; });
+  // Si se corta sin que la prueba cierre la app, el proceso murió: se muestra por qué.
+  ws.onclose = () => {
+    if (cierreEsperado) return;
+    captura('cierre');
+    const registro = adb('logcat', '-d', '-v', 'time', '-t', '6000');
+    writeFileSync(`${capturas}/registro.txt`, registro);
+    console.error('KYZEN se cerró sola:\n' + adb('logcat', '-d', '-b', 'crash', '-t', '80') + registro.split('\n').filter((l) => /app\.kyzen|FATAL|lowmemory|am_kill|am_proc_died|RenderProcess|chromium.*(ERR|FATAL)|Fatal signal/i.test(l)).slice(-40).join('\n'));
+    process.exit(1);
+  };
   let n = 0;
   const espera = new Map();
   ws.onmessage = ({ data }) => {
@@ -45,6 +55,7 @@ async function conectar() {
     if (m.method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(m.params.type)) errores.push(m.params.args.map((a) => a.value ?? a.description).join(' '));
   };
   const cdp = (method, params = {}) => new Promise((ok) => { const id = ++n; espera.set(id, ok); ws.send(JSON.stringify({ id, method, params })); });
+  cierreEsperado = false;
   await cdp('Runtime.enable');
   js = async (expression) => {
     const { result, error } = await cdp('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, userGesture: true });
@@ -122,6 +133,7 @@ await js(`(()=>{const d=new Date(Date.now()+(new Date().getSeconds()>25?120000:6
   document.querySelector('[data-enviar="propio"]').requestSubmit();})()`);
 await hasta('aviso programado', async () => (await js(`Capacitor.nativePromise('LocalNotifications','getPending',{}).then((r)=>r.notifications.map((n)=>n.title).join())`)).includes('Suena cerrada'));
 assert.equal(await js(`Capacitor.nativePromise('LocalNotifications','checkExactNotificationSetting',{}).then((r)=>r.exact_alarm)`), 'granted', 'alarma exacta');
+cierreEsperado = true;
 sh('input keyevent HOME');
 await pausa(1500);
 // Android solo cierra así una app que ya está en segundo plano: se insiste hasta que lo haga.
@@ -162,6 +174,7 @@ captura('8-tema-oscuro');
 listo('las barras siguen el tema');
 
 // 5) Actualizar encima conserva los datos
+cierreEsperado = true;
 adb('install', '-r', apk);
 abrir();
 await conectar();

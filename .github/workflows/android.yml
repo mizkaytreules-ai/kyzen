@@ -58,6 +58,10 @@ jobs:
 
   probar:
     needs: compilar
+    strategy:
+      fail-fast: false
+      matrix:
+        copia: ${{ fromJSON(github.ref == 'refs/heads/main' && '[1]' || '[1,2,3,4]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -83,7 +87,7 @@ jobs:
           script: node movil/prueba-emulador.mjs apks/KYZEN-prueba.apk capturas || (adb uninstall app.kyzen.movil; adb shell rm -rf /sdcard/Documents/KYZEN; node movil/prueba-emulador.mjs apks/KYZEN-prueba.apk capturas/intento-2)
       - uses: actions/upload-artifact@v7
         if: always()
-        with: { name: capturas-android, path: capturas, retention-days: 7, if-no-files-found: ignore }
+        with: { name: "capturas-android-${{ matrix.copia }}", path: capturas, retention-days: 7, if-no-files-found: ignore }
 
   publicar:
     needs: probar
