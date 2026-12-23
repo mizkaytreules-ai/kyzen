@@ -104,6 +104,8 @@ await clic('[data-accion="probar-aviso"]');
 await hasta('aviso de prueba', () => notificaciones().includes('Así llegarán tus recordatorios'));
 listo('Android pide el permiso y muestra la notificación de prueba');
 
+if (process.env.SOLO_PERMISO) process.exit(0); // para repetir muchas veces solo este tramo
+
 // 2) Cámara
 await clic('[data-accion="permiso-camara"]');
 await hasta('diálogo de cámara', () => pantalla().includes('permission_allow_foreground_only_button'));
