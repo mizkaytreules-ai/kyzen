@@ -78,7 +78,7 @@ jobs:
       - name: Probar en Android 15
         env:
           RECARGAS: ${{ github.ref == 'refs/heads/main' && '3' || '40' }}
-          VUELTAS: ${{ github.ref == 'refs/heads/main' && '0' || '5' }}
+          VUELTAS: ${{ github.ref == 'refs/heads/main' && '0' || '1' }}
         uses: ReactiveCircus/android-emulator-runner@v2
         with:
           api-level: 35

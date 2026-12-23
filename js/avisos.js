@@ -87,7 +87,7 @@ function revisar() {
 }
 // En Android cada aviso se programa en el sistema con anticipación; se actualiza al usar la app.
 let espera;
-function programar() {
+export function programar() {
   clearTimeout(espera);
   if (!esNativa) return;
   sincronizarNativo(sesion() ? programarAvisos(estado, new Date(), { enfoque: enfoqueActivo() }) : []);

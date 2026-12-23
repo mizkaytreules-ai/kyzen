@@ -237,7 +237,9 @@ function escribir(claveLocal, claveBD, dato) {
   const json = JSON.stringify(dato);
   let guardado = true;
   try { localStorage.setItem(claveLocal, json); } catch { guardado = false; }
-  return enBD('readwrite', (s) => s.put(json, claveBD)).catch(() => { if (!guardado) avisos.alFallar(); });
+  const copia = enBD('readwrite', (s) => s.put(json, claveBD)).catch(() => { if (!guardado) avisos.alFallar(); });
+  // Ya guardado en localStorage, una base que no contesta no detiene la app; la copia sigue en curso.
+  return guardado ? Promise.race([copia, new Promise((ok) => { setTimeout(ok, 3000); })]) : copia;
 }
 export const guardar = () => (sesion() ? escribir(claveEstado(cuentas.activa), `estado:${cuentas.activa}`, estado) : Promise.resolve());
 export const guardarCuentas = () => escribir(CLAVE_CUENTAS, 'cuentas', cuentas);

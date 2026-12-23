@@ -325,8 +325,8 @@ const escenarios = {
   async 'permisos, notificaciones, cámara y fotos'(p) {
     await cdp('Browser.grantPermissions', { permissions: ['notifications'], browserContextId: p.browserContextId });
     await p.entrar('#perfil');
-    assert.match(await p.texto('#version'), /v3\.2\.1/);
-    assert.match(readFileSync(join(RAIZ, 'sw.js'), 'utf8'), /'kyzen-3\.2\.1'/);
+    assert.match(await p.texto('#version'), /v3\.2\.2/);
+    assert.match(readFileSync(join(RAIZ, 'sw.js'), 'utf8'), /'kyzen-3\.2\.2'/);
     await p.trabajador();
     // Con el permiso concedido, el interruptor apaga y enciende de verdad.
     const encendido = (a) => p.js(`document.querySelector('[data-accion="${a}"]').getAttribute('aria-checked')`);
@@ -730,6 +730,22 @@ const escenarios = {
     await p.c('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 });
     await p.cargar('#fitness');
     assert.match(await p.texto(), /Arma tu rutina/);
+  },
+  async 'app nativa: el puente pierde respuestas y aun así arranca y programa'(p) {
+    await p.entrar();
+    await p.js(`(()=>{const k='kyzen:'+JSON.parse(localStorage.getItem('kyzen-cuentas')).activa, e=JSON.parse(localStorage.getItem(k)); e.ajustes.notificaciones=true; e.propios=[{id:'a',titulo:'Repasar',etiqueta:'estudio',fecha:'2020-01-01',hora:'23:59',repetir:'diario',activo:true}]; e.modificado=Date.now()+1000; localStorage.setItem(k,JSON.stringify(e));})()`);
+    await p.c('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
+      const veces = {}; window.llamadas = [];
+      const r = { checkPermissions: { display: 'granted' }, getPending: { notifications: [] }, checkExactNotificationSetting: { exact_alarm: 'granted' } };
+      window.Capacitor = { isNativePlatform: () => true, nativeCallback() {}, nativePromise: (p, m, o) => { llamadas.push([m, o]); veces[m] = (veces[m] ?? 0) + 1; return veces[m] === 1 ? new Promise(() => {}) : Promise.resolve(r[m] ?? {}); } };
+    })()` });
+    await p.c('Page.navigate', { url: 'about:blank' }); await p.c('Page.navigate', { url: URL_APP });
+    await p.hasta('document.querySelector("#vista")?.dataset.listo === "1" && !document.querySelector("#nav").hidden', 8000);
+    await p.hasta('llamadas.filter(([m]) => m === "schedule").length >= 2', 20000);
+    const avisos = await p.js('llamadas.filter(([m]) => m === "schedule").at(-1)[1].notifications');
+    assert.ok(avisos.length >= 59 && avisos.every((n) => n.title.includes('Repasar') && n.schedule.allowWhileIdle && n.isExactNotification), 'programa todos los días');
+    await p.ir('perfil');
+    assert.equal(await p.js('document.querySelector("[data-accion=permiso-avisos]").getAttribute("aria-checked")'), 'true', 'el permiso se refleja aunque haya llegado tarde');
   },
   async 'zonas seguras del teléfono'(p) {
     await p.entrar();

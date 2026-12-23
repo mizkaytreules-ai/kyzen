@@ -1,5 +1,5 @@
 // Guarda la app completa para usarla sin internet. Subir VERSION con cada cambio.
-const VERSION = 'kyzen-3.2.1';
+const VERSION = 'kyzen-3.2.2';
 const ARCHIVOS = [
   './', 'index.html', 'manifest.webmanifest', 'css/estilos.css',
   'js/app.js', 'js/almacen.js', 'js/ui.js', 'js/nucleo.js', 'js/cuentas.js', 'js/avisos.js',

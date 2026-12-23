@@ -3,7 +3,7 @@ import { cargar, avisos } from './almacen.js';
 import { claveFecha } from './logica/fechas.js';
 import { acciones, envios, cambios, pintar, ir } from './nucleo.js';
 import { $, cerrarHoja, toast, prepararAudio } from './ui.js';
-import { vigilarRecordatorios } from './avisos.js';
+import { vigilarRecordatorios, programar } from './avisos.js';
 import { esNativa, prepararNativo } from './nativo.js';
 import './vistas/acceso.js';
 import './vistas/bienvenida.js';
@@ -46,11 +46,16 @@ const revisarDia = () => { if (!document.hidden && claveFecha() !== hoy) { hoy =
 document.addEventListener('visibilitychange', revisarDia);
 setInterval(revisarDia, 30000);
 
-await Promise.all([cargar(), prepararNativo((ruta) => { cerrarHoja(); ir(ruta); })]);
+const nativo = prepararNativo((ruta) => { cerrarHoja(); ir(ruta); });
+await cargar();
+// Se le da un momento para no parpadear, pero nunca detiene el arranque.
+let aTiempo = false;
+await Promise.race([nativo.then(() => { aTiempo = true; }), new Promise((ok) => { setTimeout(ok, 500); })]);
 pintar();
 $('#vista').dataset.listo = '1';
 reanudarEnfoque(); // antes de programar avisos: su final también suena
 vigilarRecordatorios();
+if (!aTiempo) nativo.then(() => { programar(); if (!$('#hoja').open) pintar(); });
 // El navegador solo deja sonar alertas después de un toque.
 document.addEventListener('click', prepararAudio, { once: true });
 navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.ruta) ir(e.data.ruta); });

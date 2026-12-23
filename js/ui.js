@@ -1,6 +1,6 @@
 // Utilidades de interfaz compartidas por todas las vistas.
 import { esNativa } from './nativo.js';
-export const VERSION_APP = '3.2.1'; // igual que VERSION en sw.js
+export const VERSION_APP = '3.2.2'; // igual que VERSION en sw.js
 export const $ = (sel, raiz = document) => raiz.querySelector(sel);
 export const $$ = (sel, raiz = document) => [...raiz.querySelectorAll(sel)];
 

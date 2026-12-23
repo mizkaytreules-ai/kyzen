@@ -2,6 +2,13 @@
 const cap = globalThis.Capacitor;
 export const esNativa = cap?.isNativePlatform?.() === true;
 const llamar = (plugin, metodo, opciones = {}) => cap.nativePromise(plugin, metodo, opciones);
+const conLimite = (promesa, ms) => { let t; return Promise.race([promesa, new Promise((_, mal) => { t = setTimeout(() => mal(new Error('Android no contestó')), ms); })]).finally(() => clearTimeout(t)); };
+/** Para llamadas que no esperan al usuario. El puente puede perder la respuesta de un mensaje enviado al cargar la página: se repite. */
+async function insistir(plugin, metodo, opciones) {
+  for (let i = 1; ; i++) {
+    try { return await conLimite(llamar(plugin, metodo, opciones), i * 1500); } catch (e) { if (i === 5) throw e; }
+  }
+}
 const AVISOS = 'LocalNotifications';
 const CANAL = 'recordatorios';
 
@@ -12,12 +19,12 @@ const anotar = ({ display }) => { permiso = { granted: 'granted', denied: 'denie
 export const permisoNativo = () => permiso;
 export const pedirPermisoNativo = async () => anotar(await llamar(AVISOS, 'requestPermissions'));
 
-/** Se llama una vez al arrancar, antes del primer pintado. `alTocar(ruta)` corre al abrir una notificación. */
+/** Se llama una vez al arrancar. La app no debe esperarla para dibujarse. `alTocar(ruta)` corre al abrir una notificación. */
 export async function prepararNativo(alTocar) {
   if (!esNativa) return;
   try {
-    anotar(await llamar(AVISOS, 'checkPermissions'));
-    await llamar(AVISOS, 'createChannel', { id: CANAL, name: 'Recordatorios', description: 'Tus recordatorios, cápsulas y sesiones de enfoque', importance: 4, visibility: 1, vibration: true });
+    anotar(await insistir(AVISOS, 'checkPermissions'));
+    await insistir(AVISOS, 'createChannel', { id: CANAL, name: 'Recordatorios', description: 'Tus recordatorios, cápsulas y sesiones de enfoque', importance: 4, visibility: 1, vibration: true });
     cap.nativeCallback(AVISOS, 'addListener', { eventName: 'localNotificationActionPerformed' }, (e) => { const ruta = e?.notification?.extra?.ruta; if (ruta) alTocar(ruta); });
   } catch (e) { console.warn('KYZEN: avisos nativos no disponibles.', e); }
 }
@@ -32,18 +39,18 @@ export function sincronizarNativo(lista) {
   enCurso = enCurso.then(async () => {
     if (permiso !== 'granted') return;
     if (!programados) {
-      const { notifications } = await llamar(AVISOS, 'getPending');
+      const { notifications } = await insistir(AVISOS, 'getPending');
       programados = new Map(notifications.map((n) => [n.id, { fecha: Infinity }]));
     }
     const nuevos = new Map(lista.map((a) => [a.id, { huella: JSON.stringify(a), fecha: a.fecha }]));
     // Los que ya sonaron no se cancelan: eso los quitaría de la barra de notificaciones.
     const sobran = [...programados].filter(([id, n]) => !nuevos.has(id) && n.fecha > Date.now()).map(([id]) => id);
-    if (sobran.length) await llamar(AVISOS, 'cancel', { notifications: sobran.map((id) => ({ id })) });
+    if (sobran.length) await insistir(AVISOS, 'cancel', { notifications: sobran.map((id) => ({ id })) });
     const faltan = lista.filter((a) => programados.get(a.id)?.huella !== nuevos.get(a.id).huella);
     if (faltan.length) {
       // Sin permiso de alarma exacta se programa aproximado, en vez de abrir los ajustes en cada cambio.
-      const exacto = (await llamar(AVISOS, 'checkExactNotificationSetting')).exact_alarm === 'granted';
-      await llamar(AVISOS, 'schedule', { notifications: faltan.map((a) => aNativo(a, exacto)) });
+      const exacto = (await insistir(AVISOS, 'checkExactNotificationSetting')).exact_alarm === 'granted';
+      await insistir(AVISOS, 'schedule', { notifications: faltan.map((a) => aNativo(a, exacto)) });
     }
     programados = nuevos;
   }).catch((e) => { programados = null; console.warn('KYZEN: no se pudieron programar los avisos.', e); });
