@@ -73,6 +73,8 @@ const notificaciones = () => sh('dumpsys notification --noredact');
 
 adb('install', '-r', apk);
 sh('settings put global window_animation_scale 0');
+// Sin tarjeta gráfica, dibujar a 1080p llega a bloquear 5 s a cualquier app y Android la da por colgada: se usa 720p.
+sh('wm size 720x1600'); sh('wm density 280');
 // Recién encendido, el emulador va saturado: se espera a que se calme y se ocultan los diálogos de otras apps.
 sh('settings put global hide_error_dialogs 1');
 await hasta('emulador en calma', () => Number(sh('cat /proc/loadavg').split(' ')[0]) < 4, 180000).catch(() => console.log('El emulador sigue cargado; se prueba así.'));

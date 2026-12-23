@@ -82,9 +82,10 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
+          cores: 4
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
           # Un segundo intento desde cero: el emulador a veces arranca saturado. Si falla dos veces, no se publica.
-          script: m=0; for i in 1 2 3 4 5 6; do adb uninstall app.kyzen.movil; SOLO_PERMISO=1 node movil/prueba-emulador.mjs apks/KYZEN-prueba.apk capturas/$i || { m=$((m+1)); echo "MURIO $i"; }; done; echo "FALLOS $m de 6"; test $m = 0
+          script: m=0; for i in 1 2 3 4 5 6; do adb uninstall app.kyzen.movil; SOLO_PERMISO=1 node movil/prueba-emulador.mjs apks/KYZEN-prueba.apk capturas/$i || { m=$((m+1)); echo "MURIO $i"; }; done; echo "FALLOS $m de 6"; test $m = 0 && adb uninstall app.kyzen.movil && node movil/prueba-emulador.mjs apks/KYZEN-prueba.apk capturas
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: "capturas-android-${{ matrix.copia }}", path: capturas, retention-days: 7, if-no-files-found: ignore }
