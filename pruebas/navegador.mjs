@@ -64,7 +64,11 @@ async function abrir(nombre, { ancho = 390, alto = 844 } = {}) {
       }
     },
     // Instalar guarda toda la app: con la laptop cargada puede tardar más que cualquier otra espera.
-    trabajador: () => p.hasta('navigator.serviceWorker.getRegistration().then((r) => r?.active?.state === "activated")', 90000),
+    // Con poca memoria, Chrome puede apagar la instalación a medias (sin error de la app): se reintenta como al volver a abrirla.
+    trabajador: () => p.hasta('navigator.serviceWorker.getRegistration().then((r) => (r ? r.active?.state === "activated" : navigator.serviceWorker.register("sw.js").then(() => false)))', 180000).catch(async (e) => {
+      const estado = await p.js(`(async()=>{const r=await navigator.serviceWorker.getRegistration(); const c=await caches.keys(); return JSON.stringify({hay:!!r,instalando:r?.installing?.state,espera:r?.waiting?.state,activo:r?.active?.state,caches:c,archivos:c[0]?(await (await caches.open(c[0])).keys()).length:0})})()`);
+      throw new Error(`${e.message}\n  Service worker: ${estado}`);
+    }),
     async cargar(ruta = '') { await c('Page.navigate', { url: 'about:blank' }); await c('Page.navigate', { url: URL_APP + ruta }); await p.hasta('!!document.querySelector("#vista")?.dataset.listo'); },
     clic: (sel) => p.js(`(()=>{const e=document.querySelector(${JSON.stringify(sel)}); if(!e) throw new Error('No existe ' + ${JSON.stringify(sel)}); if(e.disabled) throw new Error('Deshabilitado ' + ${JSON.stringify(sel)}); if(e.click) e.click(); else e.dispatchEvent(new MouseEvent('click',{bubbles:true}));})()`),
     poner: (sel, v) => p.js(`(()=>{const e=document.querySelector(${JSON.stringify(sel)}); e.value=${JSON.stringify(String(v))}; e.dispatchEvent(new Event('input',{bubbles:true})); e.dispatchEvent(new Event('change',{bubbles:true}));})()`),
@@ -1065,6 +1069,8 @@ let fallos = 0;
 try {
   // Dos a la vez: más saturan una laptop de 2 núcleos y provocan falsos fallos.
   const cola = Object.entries(escenarios).filter(([n]) => !process.env.SOLO || process.env.SOLO.split('|').some((t) => n.includes(t)));
+  // La instalación sin internet va primero: al final compite con las que dejan en curso los demás escenarios.
+  cola.sort(([a], [b]) => b.startsWith('instalable') - a.startsWith('instalable'));
   const correr = async ([nombre, prueba]) => {
     const inicio = Date.now();
     let p;

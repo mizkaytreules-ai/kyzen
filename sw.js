@@ -17,8 +17,27 @@ const ARCHIVOS = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(ARCHIVOS.map((a) => new Request(a, { cache: 'reload' })))).then(() => self.skipWaiting()));
+  e.waitUntil(guardarTodo().then(() => self.skipWaiting()));
 });
+// De 6 en 6 y con reintentos: con mala señal, un archivo que falla no debe tirar la instalación completa.
+async function guardarTodo() {
+  const c = await caches.open(VERSION);
+  const cola = [...ARCHIVOS];
+  const guardar = async (archivo) => {
+    for (let intento = 1; ; intento++) {
+      try {
+        const r = await fetch(new Request(archivo, { cache: 'reload' }));
+        if (!r.ok) throw new Error(`${archivo}: ${r.status}`);
+        await c.put(archivo, r);
+        return;
+      } catch (e) {
+        if (intento === 4) throw e;
+        await new Promise((ok) => { setTimeout(ok, intento * 1000); });
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: 6 }, async () => { while (cola.length) await guardar(cola.shift()); }));
+}
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys()
     .then((claves) => Promise.all(claves.filter((k) => k.startsWith('kyzen-') && k !== VERSION && k !== FOTOS).map((k) => caches.delete(k))))

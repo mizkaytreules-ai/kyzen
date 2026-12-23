@@ -74,3 +74,20 @@ test('iconos: medidas exactas para web, Apple, Windows y cada densidad de Androi
   assert.deepEqual([ico.readUInt16LE(2), ico.readUInt16LE(4), ico[6], ico[22], ico[38]], [1, 3, 16, 32, 48]);
   for (const [d, n] of Object.entries({ mdpi: 48, hdpi: 72, xhdpi: 96, xxhdpi: 144, xxxhdpi: 192 })) for (const t of ['', '_round']) assert.deepEqual(lado(`movil/android/app/src/main/res/mipmap-${d}/ic_launcher${t}.png`), [n, n]);
 });
+test('la instalación sin internet reintenta los archivos que fallan', async () => {
+  const oyentes = {}; const guardados = new Set(); const fallos = {}; let enVuelo = 0; let maximo = 0;
+  const entorno = {
+    self: { addEventListener: (t, f) => { oyentes[t] = f; }, skipWaiting: () => { guardados.add('listo'); } },
+    caches: { open: async () => ({ put: async (a) => { guardados.add(a); } }) },
+    Request: class { constructor(u) { this.url = u; } },
+    setTimeout: (f) => setTimeout(f, 0),
+    fetch: async ({ url }) => {
+      maximo = Math.max(maximo, ++enVuelo); await new Promise((ok) => { setTimeout(ok, 1); }); enVuelo--;
+      if (url === 'js/app.js' && (fallos[url] = (fallos[url] ?? 0) + 1) < 3) throw new TypeError('sin red');
+      return { ok: true };
+    },
+  };
+  new Function(...Object.keys(entorno), leer('sw.js'))(...Object.values(entorno));
+  let fin; oyentes.install({ waitUntil: (x) => { fin = x; } }); await fin;
+  assert.ok(guardados.has('js/app.js') && guardados.has('listo') && guardados.size > 70); assert.equal(fallos['js/app.js'], 3); assert.ok(maximo <= 6);
+});
