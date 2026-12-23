@@ -120,8 +120,8 @@ await hasta('aviso programado', async () => (await js(`Capacitor.nativePromise('
 assert.equal(await js(`Capacitor.nativePromise('LocalNotifications','checkExactNotificationSetting',{}).then((r)=>r.exact_alarm)`), 'granted', 'alarma exacta');
 sh('input keyevent HOME');
 await pausa(1500);
-sh(`am kill ${ID}`);
-await hasta('proceso cerrado', () => { try { return !sh(`pidof ${ID}`).trim(); } catch { return true; } }, 15000);
+// Android solo cierra así una app que ya está en segundo plano: se insiste hasta que lo haga.
+await hasta('proceso cerrado', () => { sh(`am kill ${ID}`); try { return !sh(`pidof ${ID}`).trim(); } catch { return true; } }, 40000);
 await hasta('notificación con la app cerrada', () => notificaciones().includes('Suena cerrada'), 150000);
 listo('el recordatorio suena con la app cerrada');
 sh('cmd statusbar expand-notifications');

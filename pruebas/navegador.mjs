@@ -64,7 +64,7 @@ async function abrir(nombre, { ancho = 390, alto = 844 } = {}) {
       }
     },
     // Instalar guarda toda la app: con la laptop cargada puede tardar más que cualquier otra espera.
-    trabajador: () => p.hasta('navigator.serviceWorker.getRegistration().then((r) => r?.active?.state === "activated")', 45000),
+    trabajador: () => p.hasta('navigator.serviceWorker.getRegistration().then((r) => r?.active?.state === "activated")', 90000),
     async cargar(ruta = '') { await c('Page.navigate', { url: 'about:blank' }); await c('Page.navigate', { url: URL_APP + ruta }); await p.hasta('!!document.querySelector("#vista")?.dataset.listo'); },
     clic: (sel) => p.js(`(()=>{const e=document.querySelector(${JSON.stringify(sel)}); if(!e) throw new Error('No existe ' + ${JSON.stringify(sel)}); if(e.disabled) throw new Error('Deshabilitado ' + ${JSON.stringify(sel)}); if(e.click) e.click(); else e.dispatchEvent(new MouseEvent('click',{bubbles:true}));})()`),
     poner: (sel, v) => p.js(`(()=>{const e=document.querySelector(${JSON.stringify(sel)}); e.value=${JSON.stringify(String(v))}; e.dispatchEvent(new Event('input',{bubbles:true})); e.dispatchEvent(new Event('change',{bubbles:true}));})()`),
@@ -425,7 +425,7 @@ const escenarios = {
     assert.match(readFileSync(join(bajadas, ics), 'utf8'), /BEGIN:VALARM[\s\S]*END:VCALENDAR/);
     await adelantar(125000);
     await p.js('document.dispatchEvent(new Event("visibilitychange"))');
-    await p.hasta('navigator.serviceWorker.ready.then(r=>r.getNotifications()).then(l=>l.some(n=>n.title.includes("Estudiar, ya")))');
+    await p.hasta('navigator.serviceWorker.ready.then(r=>r.getNotifications()).then(l=>l.some(n=>n.title.includes("Estudiar, ya")))', 45000); // depende del service worker, como trabajador()
     await p.ir('inicio');
     assert.match(await p.texto('#recordatorios'), /Estudiar, ya/);
     // Cápsula 31 días después
