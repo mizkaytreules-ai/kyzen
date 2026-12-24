@@ -83,6 +83,8 @@ async function abrir(nombre, { ancho = 390, alto = 844 } = {}) {
     },
     guardado: () => p.js('JSON.parse(localStorage.getItem("kyzen:" + JSON.parse(localStorage.getItem("kyzen-cuentas")).activa))'),
     async captura(n) { if (CAPTURAS) writeFileSync(join(CAPTURAS, `${n}.png`), Buffer.from((await c('Page.captureScreenshot', { format: 'png' })).data, 'base64')); },
+    /** Nada debe salirse de su tarjeta, aunque la página no se desborde. */
+    async dentroDeTarjetas(donde) { assert.deepEqual(await p.js('[...document.querySelectorAll("#vista .tarjeta")].filter((t) => t.scrollWidth > t.clientWidth + 1).map((t) => `${t.id || t.querySelector("h2")?.textContent}: ${[...t.querySelectorAll("*")].filter((e) => e.getBoundingClientRect().right > t.getBoundingClientRect().right).slice(0, 3).map((e) => `${e.tagName}.${e.className} ${e.textContent.slice(0, 30)}`).join(" | ")}`)'), [], `${donde}: contenido fuera de su tarjeta`); },
     async sinDesborde(donde) { assert.ok(await p.js('document.documentElement.scrollWidth <= document.documentElement.clientWidth'), `${donde}: la página se desborda a lo ancho`); },
   };
   return p;
@@ -553,10 +555,8 @@ const escenarios = {
     await p.clic('[data-accion="semana"][data-valor="-1"]');
     await p.clic('[data-accion="semana"][data-valor="1"]');
     await p.poner('#h-nombre', 'Dormir 8 horas'); await p.enviar('habito');
-    assert.match(await p.texto('#hoja'), /hasta 5 hábitos/); await p.clic('[data-accion="cerrar-hoja"]');
-    assert.equal((await p.guardado()).habitos.length, 6, 'los que ya tenía se conservan');
+    assert.equal((await p.guardado()).habitos.length, 7, 'sin tope de hábitos');
     for (const id of ['bateria', 'proyectos']) { await p.clic(`[data-accion="quitar-habito"][data-valor="${id}"]`); await p.clic('[data-accion="confirmar-quitar"]'); }
-    await p.poner('#h-nombre', 'Dormir 8 horas'); await p.enviar('habito');
     assert.equal((await p.guardado()).habitos.length, 5);
     await p.captura('habitos');
     // La pausa activa termina, suma y suena; se adelanta el reloj para no esperar 5 minutos.
@@ -716,6 +716,7 @@ const escenarios = {
     assert.equal(await p.js('document.querySelectorAll("#espejo-pro .columnas button").length'), 8);
     for (const m of ['entrenos', 'volumen', 'habitos', 'animo', 'sueno', 'xp']) { await p.clic(`[data-accion="medida-pro"][data-valor="${m}"]`); assert.doesNotMatch(await p.js('document.querySelector("#espejo-pro").innerHTML'), /NaN|undefined|null/, m); }
     assert.match(await p.texto('#espejo-pro'), /30 días contra los 30 anteriores.*Hábitos cumplidos.*Constancia/s);
+    for (const w of [320, 820, 390]) { await p.c('Emulation.setDeviceMetricsOverride', { width: w, height: 844, deviceScaleFactor: 1, mobile: w < 700 }); await p.dentroDeTarjetas(`Espejo avanzado a ${w}px`); }
     await p.js('document.querySelector("#espejo-pro").scrollIntoView({block:"start"})'); await p.captura('espejo-pro');
     await p.ir('fitness'); await p.clic('[data-accion="pestana"][data-valor="rangos"]');
     assert.ok(await p.js('!!document.querySelector("#comparativa")'));
@@ -855,10 +856,10 @@ const escenarios = {
       await p.c('Emulation.setDeviceMetricsOverride', { width: ancho, height: alto, deviceScaleFactor: 1, mobile: ancho < 700 });
       for (const r of ['inicio', 'progreso', 'habitos', 'perfil', 'fitness']) {
         await p.ir(r);
-        await p.sinDesborde(`${r} a ${ancho}px`);
+        await p.sinDesborde(`${r} a ${ancho}px`); await p.dentroDeTarjetas(`${r} a ${ancho}px`);
         if (ancho >= 820) await p.captura(`${r}-${ancho}`);
       }
-      for (const t of ['tecnica', 'rangos', 'comida', 'bitacora']) { await p.clic(`[data-accion="pestana"][data-valor="${t}"]`); await p.sinDesborde(`${t} a ${ancho}px`); }
+      for (const t of ['tecnica', 'rangos', 'comida', 'bitacora']) { await p.clic(`[data-accion="pestana"][data-valor="${t}"]`); await p.sinDesborde(`${t} a ${ancho}px`); await p.dentroDeTarjetas(`${t} a ${ancho}px`); }
       await p.js('location.hash="apuntes"'); await p.hasta('!!document.querySelector("#ap-texto")');
       for (const t of ['recordatorios', 'capsulas', 'apuntes']) { await p.clic(`[data-accion="ap-pestana"][data-valor="${t}"]`); await p.sinDesborde(`apuntes/${t} a ${ancho}px`); }
     }
