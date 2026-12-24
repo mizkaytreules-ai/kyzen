@@ -28,7 +28,7 @@ export function detectar({ ua = '', plataforma = '', toques = 0, plataformaUA = 
 
 export function pasosInstalar({ so, familia, navegador, dentroDe }) {
   const paso = (titulo, texto) => ({ titulo, texto })
-  const guia = (...pasos) => ({ titulo: 'Instalar KYZEN App', pasos })
+  const guia = (...pasos) => ({ titulo: 'Instalar KYZEN', pasos })
   const abrir = paso('Abre el enlace en el navegador',
     'Usa el menú de la app o copia el enlace y pégalo en el navegador.')
   if (familia === 'apple') return guia(
@@ -50,5 +50,5 @@ export function pasosInstalar({ so, familia, navegador, dentroDe }) {
   if (familia === 'computadora' && navegador === 'edge') return guia(
     paso('Abre "Configuración y más"', 'Ve a "Más herramientas" y luego a "Aplicaciones".'),
     paso('Elige "Instalar este sitio como una aplicación"', 'Confirma con "Instalar".'))
-  return guia(paso('Abre en Chrome o Edge', 'Copia el enlace y pégalo en ese navegador para instalar KYZEN App.'))
+  return guia(paso('Abre en Chrome o Edge', 'Copia el enlace y pégalo en ese navegador para instalar KYZEN.'))
 }

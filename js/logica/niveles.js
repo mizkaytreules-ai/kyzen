@@ -7,6 +7,12 @@ export const TEMAS = [
   { id: 'elite', nivel: 100, nombre: 'Élite' },
 ];
 
+// Exclusivos de KYZEN PRO: no se abren por nivel.
+export const TEMAS_PRO = [
+  { id: 'obsidiana', nombre: 'Obsidiana' },
+  { id: 'aurora', nombre: 'Aurora' },
+];
+
 // El primer ascenso cuesta 59 XP y cada ascenso agrega 32 XP.
 export function xpAcumulado(nivel) {
   const pasos = Math.max(0, Math.floor(nivel) - 1);

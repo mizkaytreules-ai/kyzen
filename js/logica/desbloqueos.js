@@ -1,18 +1,7 @@
-import { TEMAS } from './niveles.js';
+import { TEMAS, TEMAS_PRO } from './niveles.js';
 
-export const FUNCIONES = [
-  { id: 'tecnica', nombre: 'Guía de Técnica', nivel: 3 },
-  { id: 'reemplazos', nombre: 'Buscador de Reemplazos', nivel: 5 },
-];
-
-export function desbloqueada(id, nivel, creador) {
-  return FUNCIONES.some(f => f.id === id && (creador || nivel >= f.nivel));
-}
-
-export function temaDisponible(idTema, nivel, creador) {
-  return TEMAS.some(t => t.id === idTema && (creador || nivel >= t.nivel));
-}
-
-export function nuevasEntre(antes, ahora) {
-  return FUNCIONES.filter(f => antes < f.nivel && f.nivel <= ahora);
+/** Las herramientas están abiertas desde el inicio. Los temas se ganan por nivel (o con `todos`); los exclusivos piden PRO. */
+export function temaDisponible(idTema, nivel, todos, pro = false) {
+  if (TEMAS_PRO.some(t => t.id === idTema)) return Boolean(pro);
+  return TEMAS.some(t => t.id === idTema && (todos || nivel >= t.nivel));
 }

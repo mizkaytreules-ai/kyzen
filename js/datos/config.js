@@ -4,9 +4,9 @@
 // ============================================================
 export const CONFIG = {
   // Nombre que se ve al compartir y en las páginas.
-  marca: 'KYZEN App',
+  marca: 'KYZEN',
 
-  // Tu enlace corto, el que llevan todos los botones de "Compartir KYZEN App". Ejemplo: 'cutt.ly/kyzen-app'
+  // Tu enlace corto, el que llevan todos los botones de "Compartir KYZEN". Ejemplo: 'cutt.ly/kyzen-app'
   // Debe apuntar a la página de descarga. Vacío = se comparte solo el texto, para no mostrar otra dirección.
   enlaceCorto: '',
 

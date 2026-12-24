@@ -159,7 +159,7 @@ Cualquier campo de un día puede faltar: la lógica debe tolerarlo.
 - Figuras (`js/figuras.js`), logo (`js/logo.js`), silueta (`js/silueta.js`) y enlaces de video (`js/datos/videos.js`) son de Claude. Fotos de platillos en `comidas/` con sus créditos en `js/datos/fotos-comida.js`: son fotos reales de referencia con licencia libre, siempre con autor y licencia a la vista.
 
 ## Versión 4.1: instalable en todo, acceso rápido y marca (contrato; manda sobre lo anterior)
-- **Marca:** en textos visibles, "KYZEN App" (corto: "KYZEN"). Nunca se ve el usuario de GitHub ni un correo: tampoco el que la persona usó para su perfil (se enmascara). Solo puede ir en direcciones que la máquina necesita (`href` del APK, `og:image`).
+- **Marca:** en textos visibles, siempre "KYZEN". Nunca se ve el usuario de GitHub ni un correo: tampoco el que la persona usó para su perfil (se enmascara). Solo puede ir en direcciones que la máquina necesita (`href` del APK, `og:image`).
 - `js/datos/config.js` (público, sin claves): `CONFIG = { marca, enlaceCorto, googleClienteId }`. Todo botón de compartir pasa por `js/compartir.js`. Sin `enlaceCorto` se comparte el texto sin enlace: jamás la dirección de GitHub Pages.
 - **Iconos:** salen todos de `iconos/icono.svg` con `node movil/iconos.mjs` (usa Chrome). No se editan a mano.
 - `js/logica/plataforma.js` (puro): `detectar({ ua = '', plataforma = '', toques = 0, plataformaUA = '' /* navigator.userAgentData.platform */ })` → `{ so: 'android'|'ios'|'ipados'|'windows'|'mac'|'linux'|'chromeos'|'otro', familia: 'android'|'apple'|'computadora'|'otro', navegador: 'chrome'|'edge'|'samsung'|'opera'|'firefox'|'safari'|'otro', dentroDe: null|'Instagram'|'Facebook'|'TikTok'|'WhatsApp'|'otra app' }`. iPadOS se anuncia como Mac: `MacIntel` con `toques > 1` = ipados. ChromeOS (`CrOS`) no es Linux. Android en "versión de escritorio" dice Linux: manda `plataformaUA`. Windows con pantalla táctil sigue siendo windows. `familia`: ios e ipados = apple; windows, mac, linux y chromeos = computadora. En iOS, Chrome es `CriOS`, Firefox `FxiOS`, Edge `EdgiOS`. `dentroDe` = navegador interno de otra app (no puede instalar).
@@ -170,3 +170,11 @@ Cualquier campo de un día puede faltar: la lógica debe tolerarlo.
 - En la app de Android ni WebAuthn ni Google funcionan dentro del WebView: el acceso rápido usa el bloqueo del teléfono (`Biometria.java`, androidx.biometric).
 - `sw.js` instala de 6 en 6 y reintenta cada archivo: un solo fallo con mala señal no debe dejar la app sin modo sin internet.
 - `descargar.html` detecta el dispositivo con `descarga/pagina.js`. `beforeinstallprompt` solo existe en Chrome, Edge y similares: donde no, se muestran los pasos a mano. Nunca decir que quedó instalada sin `appinstalled`.
+
+## Versión 5: entera (contrato; manda sobre lo anterior)
+- **Sin candados ni topes:** toda herramienta está abierta desde el nivel 1 y en Gratis. No existen `LIMITES`, `puede`, `FUNCIONES`, `candado` ni `protegida`. `fuerza.elegidos` y `dias[f].usos` quedan en los datos por compatibilidad, sin uso.
+- **PRO suma, no abre:** 2 escudos al mes, x1.5 XP, Espejo avanzado (`js/vistas/espejo-pro.js`), comparación muscular, respaldos automáticos y temas `TEMAS_PRO` (obsidiana, aurora). Los 6 temas de siempre se ganan por nivel o se abren con PRO.
+- **Emblema:** sigue solo al Rango Global, sea cual sea el tema.
+- `js/logica/analitica.js` (puro): `semanas`, `periodos`, `constancia`. Sin datos = `null`, nunca un 0 inventado.
+- `js/logica/respaldos.js` (puro) y `guardarPunto/puntos/leerPunto` en `js/almacen.js`: una copia diaria en IndexedDB (`respaldo:<cuenta>:<fecha>`), máximo 7. Viven en el mismo almacén que `cuentas` y `estado:<id>`: solo se borra lo que devuelve `sobrantes`. Al dejar PRO se conservan y se pueden restaurar.
+- **Estilo:** barras y hojas usan `--vidrio` con `blur(20px)`; movimiento con `--resorte` (rebote) y `--resorte-firme` (sin rebote). Siempre con respaldo para WebView antiguo, `prefers-reduced-motion` y `prefers-reduced-transparency`. SF Pro no se incluye (su licencia no lo permite): se usa la del sistema.

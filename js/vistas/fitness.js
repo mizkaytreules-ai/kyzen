@@ -1,6 +1,6 @@
 // Pestaña Entreno: Bitácora, Rangos, Técnica y Comida.
 import { EJERCICIOS, GRUPOS } from '../datos/ejercicios.js';
-import { vistas, acciones, cambios, cabecera, pintar, abierta, candado } from '../nucleo.js';
+import { vistas, acciones, cambios, cabecera, pintar } from '../nucleo.js';
 import { $, esc, segmentos, opciones } from '../ui.js';
 import { figuraFija } from '../figuras.js';
 import { EQUIPO } from './ejercicio.js';
@@ -31,7 +31,6 @@ function items() {
   return l.map((e) => `<li><button class="ejercicio" data-accion="ficha" data-valor="${e.id}">${figuraFija(e.id, 1)}<span class="crece"><strong>${esc(e.nombre)}</strong><br><small>${esc(e.grupo)} · ${EQUIPO[e.equipo]}</small></span><span aria-hidden="true">›</span></button></li>`).join('') || '<li><p>No hay ejercicios con esa búsqueda.</p></li>';
 }
 const renderTecnica = () => `<section class="tarjeta todo"><h2>Mira cómo se hace</h2><p>Cada ejercicio tiene su ilustración animada, que funciona sin internet, y un video.</p>
-  ${abierta('tecnica') ? '' : candado('tecnica')}
   <div class="campos"><label>Buscar<input type="search" id="buscar" value="${esc(busqueda)}" placeholder="Sentadilla, mancuernas…"></label>
   <label>Grupo muscular<select id="t-grupo" data-cambio="grupo">${opciones([['', 'Todos'], ...GRUPOS.map((g) => [g, g])], grupo)}</select></label></div>
   <ul class="lista ejercicios" id="lista-ejercicios">${items()}</ul></section>`;

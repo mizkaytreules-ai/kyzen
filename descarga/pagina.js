@@ -49,7 +49,7 @@ if (nombre) {
 }
 if (familia === 'android') {
   $('#nota').innerHTML = `${dentroDe ? `Estás dentro de ${esc(dentroDe)}: si no descarga, toca ⋮ y elige "Abrir en el navegador". ` : ''}Para Android 8 o posterior. <a href="#android">Ver los pasos</a> · ${otros}`;
-} else if (abiertaComoApp()) principal('Abrir KYZEN App', `Ya la tienes instalada aquí. ${otros}`, abrirApp);
+} else if (abiertaComoApp()) principal('Abrir KYZEN', `Ya la tienes instalada aquí. ${otros}`, abrirApp);
 else if (familia === 'apple') principal(`Instalar en tu ${nombre}`, `Son 2 pasos. Si ya la agregaste, ábrela desde tu pantalla de inicio. ${otros}`, () => mostrarPasos());
 else if (familia === 'computadora') {
   const nota = `Tu navegador te pedirá confirmar. Si ya la instalaste, búscala entre tus programas. ${otros}`;
@@ -59,7 +59,7 @@ else if (familia === 'computadora') {
     boton.disabled = false;
     if (r === 'manual') mostrarPasos();
   });
-  alCambiarInstalacion((lista) => { if (lista) principal('Abrir KYZEN App', `Listo, KYZEN App quedó instalada. Búscala entre tus programas. ${otros}`, abrirApp); });
+  alCambiarInstalacion((lista) => { if (lista) principal('Abrir KYZEN', `Listo, KYZEN quedó instalada. Búscala entre tus programas. ${otros}`, abrirApp); });
 }
 
 const EJEMPLO = { apple: { ua: 'iPhone Safari', plataforma: 'iPhone', toques: 5 }, computadora: { ua: 'Windows NT 10.0 Chrome/140 Safari', plataforma: 'Win32', toques: 0 } };

@@ -7,8 +7,6 @@ import { interpretarHora, recordatoriosDesde } from '../logica/horario.js';
 import { vistas, acciones, envios, pintar } from '../nucleo.js';
 import { esc, num, toast, prepararAudio } from '../ui.js';
 import { logo } from '../logo.js';
-import { permitido } from './pro.js';
-import { LIMITES } from '../logica/pro.js';
 import { tarjetaPermisos } from '../permisos.js';
 import { COMPLEXIONES } from './perfil.js';
 import { grupo, completo, marcados, textoOtro, conOtro, nombreObjetivo, camposAlimentacion, guardarAlimentacion, RESTRICCIONES_CUERPO } from './preguntas.js';
@@ -79,9 +77,6 @@ const GUARDAR = {
     const elegidos = marcados(f, 'habito');
     const nuevos = textoOtro(f, 'habito').split(/[,;\n]/).map((t) => t.trim().slice(0, 60)).filter(Boolean).slice(0, 5);
     if (!elegidos.length && !nuevos.length) { toast('Elige o escribe al menos un hábito', 'error'); return false; }
-    // Quien ya tenía más de los que incluye su plan los conserva; solo no puede pasar de ahí.
-    const total = elegidos.length + nuevos.length;
-    if (total > Math.max(LIMITES.habitos, estado.habitos.length) && !permitido('habitos', total)) return false;
     estado.habitos = [...structuredClone([...HABITOS, ...propios()].filter((h) => elegidos.includes(h.id))), ...nuevos.map((nombre) => ({ id: nuevoId(), nombre, icono: '⭐', xp: 20, pilar: 'mental' }))];
     const horarioOtro = textoOtro(f, 'horario');
     // Repetir el cuestionario sin cambiar el horario respeta las horas ya ajustadas a mano.

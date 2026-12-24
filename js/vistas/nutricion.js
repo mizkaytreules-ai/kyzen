@@ -1,5 +1,5 @@
 // Pestaña Comida: analizador, Modo Alacena, recetas y lista de súper.
-import { estado, dia, darXP, quitarXP, nuevoId, esPro } from '../almacen.js';
+import { estado, dia, darXP, quitarXP, nuevoId } from '../almacen.js';
 import { RECETAS } from '../datos/recetas.js';
 import { analizarComida } from '../datos/alimentos.js';
 import { claveFecha } from '../logica/fechas.js';
@@ -9,7 +9,6 @@ import { recomendarRecetas, crearConLoQueTengo } from '../logica/comida.js';
 import { agregarAlSuper, textoSuper } from '../logica/super.js';
 import { VIDEOS_RECETAS } from '../datos/videos.js';
 import { plato, creditoFoto } from '../plato.js';
-import { permitido, contador, ofrecerPro } from './pro.js';
 import { entregarArchivo } from '../nativo.js';
 import { acciones, envios, pintar, cambiar, marcarHabito } from '../nucleo.js';
 import { $, esc, num, barra, segmentos, opciones, abrirHoja, cerrarHoja, toast, fechaCorta, botonVideo } from '../ui.js';
@@ -51,7 +50,7 @@ export function renderNutricion() {
       <label>Objetivo<select id="n-objetivo" name="objetivo">${opciones(conOpcionOtro(OBJETIVOS, p.objetivoOtro), p.objetivo)}</select></label></div><button class="boton">Calcular</button></form>
     <small>Es una estimación. ${p.edad && p.estatura ? '' : 'Agrega edad y estatura en Perfil para afinarla. '}Si tienes una condición médica, consulta a un profesional.</small>
   </section>
-  <section class="tarjeta" id="analizar"><div class="fila"><h2>Analiza tu comida</h2>${contador('analisis', d.usos.analisis)}</div>
+  <section class="tarjeta" id="analizar"><div class="fila"><h2>Analiza tu comida</h2></div>
     <p>Escribe lo que comiste o toma una foto y marca lo que lleva: te decimos sus calorías y proteína.</p>
     ${foto ? `<img class="camara" src="${foto.url}" alt="Tu plato"><div class="fila"><strong>¿Qué ves en tu plato?</strong><button class="boton" data-accion="quitar-foto">Quitar foto</button></div>` : '<button class="boton" data-accion="foto-plato">📷 Tomar foto de mi plato</button>'}
     <div class="fichas" role="group" aria-label="Alimentos comunes">${COMUNES.map((x) => `<button type="button" class="ficha" data-accion="agregar-alimento" data-valor="${x}">+ ${x}</button>`).join('')}</div>
@@ -71,7 +70,7 @@ export function renderNutricion() {
     <form data-enviar="suplemento" class="fila"><input name="nombre" id="sup-nombre" class="crece" aria-label="Nuevo suplemento" placeholder="Agregar suplemento" required maxlength="60"><button class="boton">Agregar</button></form>
     <small>Son opcionales. Toma solo los que ya usas o te recomendó un profesional.</small>
   </section>
-  <section class="tarjeta" id="alacena"><div class="fila"><h2>🧺 Modo Alacena</h2>${contador('alacena', d.usos.alacena)}</div><p>Come rico y barato con lo que ya tienes en casa.</p>
+  <section class="tarjeta" id="alacena"><div class="fila"><h2>🧺 Con lo que tengo en casa</h2><span class="chip">Modo Alacena</span></div><p>Come rico y barato con lo que ya tienes, según tus gustos.</p>
     <form data-enviar="con-lo-que-tengo"><label>Escribe 2 o 3 ingredientes<input id="k-texto" name="texto" required maxlength="200" placeholder="huevo, tortilla, espinaca" value="${esc(idea?.texto)}"></label>
       <label>¿Para qué momento?<select id="k-momento" name="momento">${opciones(MOMENTOS, idea?.momento ?? momentoAhora())}</select></label><button class="boton principal">Ármame algo</button></form>
     ${idea ? renderIdea() : ''}</section>
@@ -93,12 +92,9 @@ function renderIdea() {
     ${x.nota ? `<p>${esc(x.nota)}</p>` : ''}${x.excluidos.length ? `<p>Dejé fuera por tus restricciones: ${esc(x.excluidos.join(', '))}.</p>` : ''}${x.sinReconocer.length ? `<p>No reconocí: ${esc(x.sinReconocer.join(', '))}.</p>` : ''}
     <div class="grupo" style="margin-top:8px"><button class="boton" style="background:var(--panel)" data-accion="otra-idea">Otra idea</button><button class="boton principal crece" data-accion="comer-idea">La comí: registrar</button></div>${x.agrega.some((i) => !i.loTienes) ? '<button class="enlace" data-accion="idea-al-super">Agregar lo que falta a mi lista de súper</button>' : ''}</div>`;
 }
-/** Propone un plato. Solo cuenta para el límite diario si salió una idea. */
 function pensar(texto, momento, variante) {
-  const { usos } = dia();
-  if (!permitido('alacena', usos.alacena)) return;
   idea = { texto, momento, variante, plato: crearConLoQueTengo(texto, estado, { momento, variante }) };
-  if (idea.plato.error) pintar(); else cambiar(() => { usos.alacena += 1; });
+  pintar();
 }
 envios['con-lo-que-tengo'] = (d) => { pensar(d.texto.trim(), d.momento, 0); };
 acciones['otra-idea'] = () => { pensar(idea.texto, idea.momento, idea.variante + 1); };
@@ -146,11 +142,8 @@ const agregar = (c) => cambiar(() => { dia().comidas.push({ id: nuevoId(), momen
 
 envios.macros = (d) => cambiar(() => { estado.perfil.peso = Number(d.peso); estado.perfil.objetivo = d.objetivo; }, { mensaje: 'Meta actualizada', limpio: true });
 envios.analizar = (d) => {
-  const { usos } = dia();
-  if (!permitido('analisis', usos.analisis)) return;
   analisis = { ...analizarComida(d.texto), texto: d.texto.trim() };
-  // Si no reconoció nada, no gasta un análisis.
-  if (analisis.partes.length) cambiar(() => { usos.analisis += 1; }); else pintar();
+  pintar();
 };
 acciones['agregar-alimento'] = (el) => {
   const c = $('#n-texto');
@@ -165,7 +158,7 @@ function tarjetaSuper() {
   return `<section class="tarjeta" id="super"><div class="fila"><h2>🛒 Lista de súper</h2>${l.length ? `<span class="chip">${l.filter((x) => x.hecho).length} de ${l.length}</span>` : ''}</div>
     ${l.length ? `<ul class="lista">${l.map((x) => `<li class="fila"><button class="check crece" data-accion="super-hecho" data-valor="${esc(x.id)}" aria-pressed="${x.hecho}">${esc(x.nombre)}</button><button class="redondo" data-accion="super-quitar" data-valor="${esc(x.id)}" aria-label="Quitar ${esc(x.nombre)}">✕</button></li>`).join('')}</ul>` : '<p>Agrega ingredientes desde cualquier receta o escríbelos aquí.</p>'}
     <form data-enviar="super" class="fila"><input id="super-texto" name="texto" class="crece" aria-label="Agregar a la lista" placeholder="Huevo, tortillas, frijol" required maxlength="300"><button class="boton">Agregar</button></form>
-    ${l.length ? `<div class="grupo"><button class="boton crece" data-accion="super-exportar">Exportar lista${esPro() ? '' : ' · PRO'}</button><button class="boton" data-accion="super-limpiar" ${l.some((x) => x.hecho) ? '' : 'disabled'}>Quitar comprados</button></div>` : ''}</section>`;
+    ${l.length ? `<div class="grupo"><button class="boton crece" data-accion="super-exportar">Exportar lista</button><button class="boton" data-accion="super-limpiar" ${l.some((x) => x.hecho) ? '' : 'disabled'}>Quitar comprados</button></div>` : ''}</section>`;
 }
 function alSuper(textos) {
   const antes = estado.super.length;
@@ -178,7 +171,6 @@ acciones['super-hecho'] = (el) => cambiar(() => { const x = estado.super.find((y
 acciones['super-quitar'] = (el) => cambiar(() => { estado.super = estado.super.filter((x) => x.id !== el.dataset.valor); });
 acciones['super-limpiar'] = () => cambiar(() => { estado.super = estado.super.filter((x) => !x.hecho); }, { mensaje: 'Listo' });
 acciones['super-exportar'] = async () => {
-  if (!esPro()) { ofrecerPro('super'); return; }
   const hoy = claveFecha();
   try {
     const lugar = await entregarArchivo(`kyzen-super-${hoy}.txt`, new Blob([textoSuper(estado.super, fechaCorta(hoy, { day: 'numeric', month: 'long' }))], { type: 'text/plain' }));

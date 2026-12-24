@@ -108,7 +108,7 @@ jobs:
         run: |
           V=v$(grep -oP "VERSION_APP = '\K[\d.]+" js/ui.js)
           HUELLA=$(sha256sum apks/KYZEN.apk | cut -d' ' -f1)
-          NOTAS="Descarga **KYZEN.apk** e instálala en tu Android (8 o posterior). Los pasos están en la página de descarga de KYZEN App.
+          NOTAS="Descarga **KYZEN.apk** e instálala en tu Android (8 o posterior). Los pasos están en la página de descarga de KYZEN.
 
           SHA-256: \`$HUELLA\`"
           if gh release view "$V" >/dev/null 2>&1; then

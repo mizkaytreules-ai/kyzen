@@ -1,5 +1,5 @@
 // Guarda la app completa para usarla sin internet. Subir VERSION con cada cambio.
-const VERSION = 'kyzen-4.1.0';
+const VERSION = 'kyzen-5.0.0';
 // Las fotos de platillos cambian poco: tienen su propia copia, que sobrevive a las actualizaciones.
 const FOTOS = 'kyzen-comidas-1';
 const ARCHIVOS = [
@@ -13,6 +13,7 @@ const ARCHIVOS = [
   'js/nativo.js', 'js/logica/programar.js', 'js/fotos.js', 'js/permisos.js', 'js/ambiente.js', 'js/vistas/apuntes.js', 'js/vistas/enfoque.js', 'js/vistas/reto.js', 'js/vistas/metas.js', 'js/vistas/rapidas.js', 'js/logica/apuntes.js', 'js/logica/metas.js', 'js/logica/retos.js', 'js/datos/retos.js', 'js/datos/rapidas.js',
   'js/logo.js', 'js/figuras.js', 'js/silueta.js', 'js/plato.js', 'js/logica/consejos.js', 'js/logica/rangos.js', 'js/logica/pro.js', 'js/logica/super.js', 'js/logica/sonidos.js', 'js/datos/estandares.js', 'js/datos/videos.js', 'js/datos/fotos-comida.js', 'js/datos/plan-pro.js', 'js/vistas/ejercicio.js', 'js/vistas/bitacora.js', 'js/vistas/rangos.js', 'js/vistas/pro.js',
   'js/datos/config.js', 'js/compartir.js', 'js/instalar.js', 'js/acceso-rapido.js', 'js/logica/plataforma.js', 'js/logica/llave.js', 'js/logica/google.js',
+  'js/logica/analitica.js', 'js/logica/respaldos.js', 'js/vistas/espejo-pro.js',
   'iconos/icono.svg', 'iconos/favicon.ico', 'iconos/apple-touch-icon.png', 'iconos/icon-192.png', 'iconos/icon-512.png',
 ];
 

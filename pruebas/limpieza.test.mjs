@@ -24,6 +24,9 @@ test('sin Gemini, claves externas, generador de rutinas ni botón de actualizaci
   }
   assert.match(leer('index.html'), /connect-src 'self';/);
 });
+test('versión entera: ninguna herramienta pide nivel ni tiene tope en Gratis', () => {
+  for (const f of js) assert.doesNotMatch(leer(f), /\b(LIMITES|ofrecerPro)\b|\b(candado|protegida|desbloqueada)\(|permitido\('/, f);
+});
 test('todos los módulos están en la caché sin internet y se precargan', () => {
   const [sw, html] = [leer('sw.js'), leer('index.html')];
   for (const f of js) { assert.ok(sw.includes(`'${f}'`), `sw.js: ${f}`); assert.ok(html.includes(`modulepreload" href="${f}"`), `index.html: ${f}`); }

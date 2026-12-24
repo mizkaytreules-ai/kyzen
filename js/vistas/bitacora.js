@@ -5,9 +5,8 @@ import { ESTANDARES } from '../datos/estandares.js';
 import { claveFecha, semanaDe } from '../logica/fechas.js';
 import { ejerciciosDe, ultimoRegistro, sugerencia } from '../logica/entrenos.js';
 import { e1rm, historialDe, mejorMarca } from '../logica/rangos.js';
-import { LIMITES } from '../logica/pro.js';
 import { logo } from '../logo.js';
-import { acciones, envios, cambios, pintar, cambiar, marcarHabito, iniciarReloj, misRangos, abierta } from '../nucleo.js';
+import { acciones, envios, cambios, pintar, cambiar, marcarHabito, iniciarReloj, misRangos } from '../nucleo.js';
 import { $, esc, num, segmentos, opciones, abrirHoja, cerrarHoja, toast, fechaCorta } from '../ui.js';
 import { ej, nombre, carga, unidad, EQUIPO } from './ejercicio.js';
 import { abrirPestana } from './fitness.js';
@@ -36,7 +35,7 @@ export function renderBitacora() {
   return `<section class="tarjeta" id="registro"><div class="fila"><h2>Registrar</h2><span class="chip">Semana: ${dias}/${estado.perfil.diasSemana} días</span></div>
     ${segmentos('entorno', [['gym', 'Gimnasio'], ['casa', 'En casa']], ui.entorno)}
     <label>Ejercicio<select id="b-ejercicio" data-cambio="ejercicio">${GRUPOS.map((g) => { const l = disponibles.filter((x) => x.grupo === g); return l.length ? `<optgroup label="${esc(g)}">${opciones(l.map((x) => [x.id, x.nombre]), e.id)}</optgroup>` : ''; }).join('')}</select></label>
-    <div class="fila"><span class="chip">${esc(e.grupo)} · ${EQUIPO[e.equipo]}</span><div class="grupo"><button class="enlace" data-accion="ficha" data-valor="${e.id}">Ver técnica</button><button class="enlace" data-accion="reemplazar" data-valor="${e.id}">${abierta('reemplazos') ? '' : '🔒 '}Reemplazar</button></div></div>
+    <div class="fila"><span class="chip">${esc(e.grupo)} · ${EQUIPO[e.equipo]}</span><div class="grupo"><button class="enlace" data-accion="ficha" data-valor="${e.id}">Ver técnica</button><button class="enlace" data-accion="reemplazar" data-valor="${e.id}">Reemplazar</button></div></div>
     <div class="aviso" id="marca">${mejor ? `<small>Marca a superar</small><div class="numero grande">${esc(carga(mejor, e.id))}</div><small>${esc(fechaCorta(mejor.fecha, { day: 'numeric', month: 'short', year: 'numeric' }))}${mejor.nombre ? ` · ${esc(mejor.nombre)}` : ''}</small>
       ${previo ? `<br><small>Última vez (${esc(fechaCorta(previo.fecha))}): ${esc(previo.series.map((s) => carga(s, e.id)).join(', '))}</small>` : ''}${consejo ? `<br>📈 ${esc(consejo)}` : ''}` : 'Primera vez con este ejercicio: elige un peso con el que te sobren 2 o 3 repeticiones.'}</div>
     <form data-enviar="serie"><div class="campos">
@@ -137,9 +136,6 @@ envios.serie = (d) => {
     let t = estado.entrenos.find((x) => x.fecha === fecha && x.entorno === ui.entorno);
     if (!t) { t = { id: nuevoId(), fecha, entorno: ui.entorno, series: [] }; estado.entrenos.push(t); estado.entrenos.sort((a, b) => a.fecha.localeCompare(b.fecha)); }
     for (let i = 0; i < Math.min(20, Math.max(1, Math.round(Number(d.series)))); i++) t.series.push({ ...serie });
-    // En Gratis, los primeros ejercicios registrados son los que se rankean; se pueden cambiar en Rangos.
-    const { elegidos } = estado.fuerza;
-    if (elegidos.length < LIMITES.rankeados && !elegidos.includes(id)) elegidos.push(id);
     // Un día que ya tenía menos (rutina mínima de versiones anteriores) completa la diferencia.
     const { xp } = dia(fecha);
     const previo = xp.entreno ?? 0;
@@ -152,7 +148,7 @@ envios.serie = (d) => {
   else if (antes && ahora?.fuerza > antes.fuerza) toast(ahora.escalon > antes.escalon ? `🏆 ¡${nombre(id)} sube a ${ahora.nombre}!` : '🏆 ¡Nueva marca personal!');
   if (fecha === hoy) iniciarReloj(ui.descanso, `Descanso · ${nombre(id)}`);
 };
-const celebrar = (g) => abrirHoja(`¡Subiste a ${g.nombre}!`, `<div class="centro">${logo(g.rango.id, 150)}</div><p>Tu Rango Global mejoró${estado.ajustes.tema ? '.' : ' y tu emblema de KYZEN evoluciona contigo.'}</p><button class="boton principal" data-accion="ver-rangos">Ver mis rangos</button>`);
+const celebrar = (g) => abrirHoja(`¡Subiste a ${g.nombre}!`, `<div class="centro">${logo(g.rango.id, 150)}</div><p>Tu Rango Global mejoró y tu emblema de KYZEN evoluciona contigo.</p><button class="boton principal" data-accion="ver-rangos">Ver mis rangos</button>`);
 acciones['ver-rangos'] = () => { abrirPestana('rangos'); acciones.ir({ dataset: { valor: 'fitness' } }); };
 
 /** Quita entrenos vacíos y, si el día se quedó sin series, su XP y su hábito. */

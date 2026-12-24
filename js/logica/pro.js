@@ -6,13 +6,8 @@ export const PLANES = [
   { id: 'mensual', nombre: 'Mensual', precio: 99, periodo: 'mes' },
   { id: 'anual', nombre: 'Anual', precio: 699, periodo: 'año', etiqueta: 'Más popular / Ahorra 40%' },
 ]
-export const LIMITES = { habitos: 5, analisis: 3, alacena: 3, rankeados: 3, metas: 1, capsulas: 1, apuntes: 20 }
 export const MULTIPLICADOR = 1.5
 export const ESCUDOS_MES = 2
-
-export function puede(tipo, usados, pro) {
-  return Boolean(pro) || usados < LIMITES[tipo]
-}
 
 export function xpConPlan(xp, pro) {
   return Math.round(xp * (pro ? MULTIPLICADOR : 1))

@@ -2,11 +2,10 @@
 import { estado, esPro } from '../almacen.js';
 import { EJERCICIOS, GRUPOS } from '../datos/ejercicios.js';
 import { RANGOS, evaluar, comparativa } from '../logica/rangos.js';
-import { LIMITES } from '../logica/pro.js';
 import { logo } from '../logo.js';
 import { silueta } from '../silueta.js';
 import { acciones, envios, cambios, pintar, cambiar, misRangos } from '../nucleo.js';
-import { $, esc, num, barra, opciones, abrirHoja, cerrarHoja, fechaCorta } from '../ui.js';
+import { $, esc, num, barra, opciones, fechaCorta } from '../ui.js';
 import { ej, nombre, carga, unidad } from './ejercicio.js';
 
 let grupoActivo = 'pecho';
@@ -40,27 +39,16 @@ function tarjetaMapa({ grupos }) {
   const m = g.mejor;
   return `<section class="tarjeta" id="mapa"><h2>Mapa muscular</h2>${silueta(grupos, grupoActivo)}
     <div class="grupos-fuerza">${grupos.map((x) => `<button data-accion="grupo-fuerza" data-valor="${x.id}" aria-pressed="${x.id === grupoActivo}" style="--rango:${x.rango?.color ?? 'var(--borde)'}"><i aria-hidden="true"></i><span><strong>${esc(x.nombre)}</strong><small>${esc(x.nombreRango ?? 'Sin registro')}</small></span></button>`).join('')}</div>
-    <div class="aviso" id="detalle-grupo">${m ? `<strong>${esc(g.nombre)}: ${esc(g.nombreRango)}</strong><br>Tu mejor marca: ${esc(nombre(m.ejercicioId))}, ${esc(carga(m))} (${esc(fechaCorta(m.fecha))}).<br>${m.siguiente ? `Para ${esc(m.siguiente.nombre)} te faltan ${falta(m.siguiente)}.` : 'Estás en el rango más alto.'}` : `<strong>${esc(g.nombre)}: sin registro</strong><br>Registra un ejercicio de este grupo${esPro() || estado.fuerza.elegidos.length < LIMITES.rankeados ? '' : ' y elígelo entre tus 3 rankeados'} para pintarlo.`}</div></section>`;
+    <div class="aviso" id="detalle-grupo">${m ? `<strong>${esc(g.nombre)}: ${esc(g.nombreRango)}</strong><br>Tu mejor marca: ${esc(nombre(m.ejercicioId))}, ${esc(carga(m))} (${esc(fechaCorta(m.fecha))}).<br>${m.siguiente ? `Para ${esc(m.siguiente.nombre)} te faltan ${falta(m.siguiente)}.` : 'Estás en el rango más alto.'}` : `<strong>${esc(g.nombre)}: sin registro</strong><br>Registra un ejercicio de este grupo para pintarlo.`}</div></section>`;
 }
 acciones['grupo-fuerza'] = (el) => { grupoActivo = el.dataset.valor; pintar(); };
 
 // ---------- Ejercicios rankeados ----------
 function tarjetaRankeados({ ejercicios }) {
-  const { elegidos } = estado.fuerza;
   const fila = (id, m) => `<li class="fila"><button class="enlace crece" data-accion="elegir" data-valor="${esc(id)}">${esc(nombre(id))}<br><small>${m ? `${esc(carga(m))}${m.siguiente ? ` · ${esc(m.siguiente.nombre)}: +${num(m.siguiente.kg, 1)} kg${m.siguiente.reps ? ` o +${m.siguiente.reps} reps` : ''}` : ''}` : 'Sin registro'}</small></button>${m ? insignia(m) : ''}</li>`;
-  const deId = (id) => ejercicios.find((m) => m.ejercicioId === id);
-  if (esPro()) return `<section class="tarjeta" id="rankeados"><div class="fila"><h2>Tus ejercicios</h2><span class="chip">${ejercicios.length} de ${EJERCICIOS.length}</span></div>
+  return `<section class="tarjeta" id="rankeados"><div class="fila"><h2>Tus ejercicios</h2><span class="chip">${ejercicios.length} de ${EJERCICIOS.length}</span></div>
     ${ejercicios.length ? `<ul class="lista">${ejercicios.slice(0, 8).map((m) => fila(m.ejercicioId, m)).join('')}</ul>${ejercicios.length > 8 ? `<details id="r-todos"><summary>Ver los ${ejercicios.length}</summary><ul class="lista">${ejercicios.slice(8).map((m) => fila(m.ejercicioId, m)).join('')}</ul></details>` : ''}` : '<p>Se rankean solos conforme los registras en tu bitácora.</p>'}</section>`;
-  return `<section class="tarjeta" id="rankeados"><div class="fila"><h2>Tus 3 ejercicios rankeados</h2><span class="chip">${elegidos.length} de ${LIMITES.rankeados}</span></div>
-    ${elegidos.length ? `<ul class="lista">${elegidos.map((id) => fila(id, deId(id))).join('')}</ul>` : '<p>Serán los 3 primeros que registres. Luego puedes cambiarlos.</p>'}
-    <button class="boton" data-accion="elegir-rankeados">Elegir mis 3</button>
-    <button class="boton pro" data-accion="ir" data-valor="pro">Rankear los ${EJERCICIOS.length} con KYZEN PRO</button><small>Tu bitácora y tu historial guardan todos tus ejercicios, también en Gratis.</small></section>`;
 }
-acciones['elegir-rankeados'] = () => {
-  const selector = (i) => `<label>Ejercicio ${i + 1}<select id="rk-${i}" name="e${i}"><option value="">Ninguno</option>${porGrupo(estado.fuerza.elegidos[i])}</select></label>`;
-  abrirHoja('Tus 3 ejercicios', `<p>Elige uno de cada zona para un rango más completo.</p><form data-enviar="rankeados">${[0, 1, 2].map(selector).join('')}<button class="boton principal">Guardar</button></form>`);
-};
-envios.rankeados = (d) => { cerrarHoja(); cambiar(() => { estado.fuerza.elegidos = [...new Set([d.e0, d.e1, d.e2].filter((id) => ej(id)))]; }, { mensaje: 'Ejercicios actualizados' }); };
 const porGrupo = (activo) => GRUPOS.map((g) => `<optgroup label="${esc(g)}">${opciones(EJERCICIOS.filter((e) => e.grupo === g).map((e) => [e.id, e.nombre]), activo)}</optgroup>`).join('');
 
 // ---------- Comparación avanzada (PRO) ----------

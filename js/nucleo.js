@@ -4,9 +4,9 @@ import { claveFecha } from './logica/fechas.js';
 import { rangosDe } from './logica/rangos.js';
 import { escudosPorAplicar } from './logica/pro.js';
 import { logo } from './logo.js';
-import { nivelDesdeXP, temaDeNivel, xpTotal, xpAcumulado } from './logica/niveles.js';
+import { nivelDesdeXP, temaDeNivel, xpTotal } from './logica/niveles.js';
 import { habitoDelDia, BONO_GUERRA } from './logica/energia.js';
-import { FUNCIONES, desbloqueada, temaDisponible, nuevasEntre } from './logica/desbloqueos.js';
+import { temaDisponible } from './logica/desbloqueos.js';
 import { pintarBarras } from './nativo.js';
 import { $, $$, icono, toast, abrirHoja, prepararAudio, alertaSonora, esc } from './ui.js';
 
@@ -29,30 +29,14 @@ export const rutaActual = () => {
 };
 export const ir = (ruta) => { if (rutaActual() === ruta) pintar(); else location.hash = ruta; };
 export const nivelActual = () => nivelDesdeXP(xpTotal(estado));
-/** KYZEN PRO y el Modo Creador abren todo lo que se desbloquea por nivel. */
-const todoAbierto = () => estado.ajustes.creador || esPro();
-export const temaAbierto = (id) => temaDisponible(id, nivelActual().nivel, todoAbierto());
+/** KYZEN PRO y el Modo Creador abren los temas que se ganan por nivel. */
+export const temaAbierto = (id) => temaDisponible(id, nivelActual().nivel, estado.ajustes.creador || esPro(), esPro());
 export const temaActivo = () => { const t = estado.ajustes.tema; return t && temaAbierto(t) ? t : temaDeNivel(nivelActual().nivel).id; };
 
-// ---------- Funciones que se abren por nivel ----------
-export const abierta = (id) => desbloqueada(id, nivelActual().nivel, todoAbierto());
-export const candado = (id) => {
-  const f = FUNCIONES.find((x) => x.id === id);
-  return `<div class="candado"><span aria-hidden="true">🔒</span><div><strong>${esc(f.nombre)}</strong><br><small>Se abre en el nivel ${f.nivel}. Te faltan ${Math.max(0, xpAcumulado(f.nivel) - xpTotal(estado)).toLocaleString('es-MX')} XP, o ábrela ya con KYZEN PRO.</small></div></div>`;
-};
-/** Envuelve una acción: si la función sigue bloqueada, explica cómo abrirla. */
-export const protegida = (id, accion) => (el) => {
-  if (abierta(id)) return accion(el);
-  return abrirHoja('Función bloqueada', `${candado(id)}<p>Completa hábitos, registra tu día y entrena para subir de nivel.</p>`);
-};
-
 // ---------- Rangos de fuerza y emblema ----------
-/** En Gratis se rankean los ejercicios elegidos; en PRO, todos. */
-export const misRangos = () => rangosDe(estado, esPro() ? null : estado.fuerza.elegidos);
-/** Acabado del emblema para cada tema. */
-export const ACABADO = { inicio: 'hierro', disciplina: 'platino', profesional: 'plata', crecimiento: 'esmeralda', imparable: 'oro', elite: 'elite' };
-/** El emblema toma el acabado del tema elegido a mano; en automático, el del Rango Global. */
-export const acabado = () => (estado.ajustes.tema && temaAbierto(estado.ajustes.tema) ? ACABADO[estado.ajustes.tema] : misRangos().global?.rango.id ?? 'hierro');
+export const misRangos = () => rangosDe(estado);
+/** El emblema evoluciona solo con el Rango Global, sea cual sea el tema. */
+export const acabado = () => misRangos().global?.rango.id ?? 'hierro';
 export const emblema = (tam) => logo(sesion() ? acabado() : 'hierro', tam);
 export const insigniaPro = () => (esPro() ? '<span class="insignia-pro">PRO</span>' : '');
 export const cabecera = (titulo, detalle = '') => `<header class="todo fila"><div><h1>${esc(titulo)}</h1>${detalle ? `<p>${esc(detalle)}</p>` : ''}</div><div class="fila fija">${insigniaPro()}${emblema(46)}</div></header>`;
@@ -112,6 +96,8 @@ export function pintar({ limpio = false } = {}) {
   v.classList.toggle('privada', privada);
   $('#nav').innerHTML = [['inicio', 'Inicio'], ['progreso', 'Progreso'], ['fitness', 'Entreno'], ['habitos', 'Hábitos'], ['perfil', 'Perfil']]
     .map(([id, t]) => `<button data-accion="ir" data-valor="${id}"${id === ruta ? ' aria-current="page"' : ''}${id === 'fitness' ? ' aria-label="Entreno y comida"' : ''}>${icono(id)}${t}</button>`).join('');
+  // Al cambiar de pantalla las tarjetas entran con resorte; al repintar la misma, no se mueve nada.
+  v.classList.toggle('entra', Boolean(ultimaRuta) && ruta !== ultimaRuta);
   document.title = `${vistas[ruta].titulo} · KYZEN`;
   if (ultimaRuta && ruta !== ultimaRuta) { scrollTo(0, 0); v.focus({ preventScroll: true }); }
   ultimaRuta = ruta;
@@ -126,9 +112,7 @@ export function cambiar(accion, { mensaje = '', limpio = false } = {}) {
   const ahora = nivelActual().nivel;
   if (ahora > antes) {
     const tema = temaDeNivel(ahora);
-    const premios = nuevasEntre(antes, ahora).map((f) => f.nombre);
-    if (tema.id !== temaDeNivel(antes).id) premios.push(`Tema ${tema.nombre}`);
-    if (premios.length) abrirHoja(`¡Nivel ${ahora}!`, `<div style="text-align:center">${logo(ACABADO[tema.id], 110)}</div><p>Desbloqueaste:</p><ul class="tecnica">${premios.map((x) => `<li><strong>${esc(x)}</strong></li>`).join('')}</ul><button class="boton principal" data-accion="cerrar-hoja">Seguir</button>`);
+    if (tema.id !== temaDeNivel(antes).id) abrirHoja(`¡Nivel ${ahora}!`, `<div style="text-align:center">${emblema(110)}</div><p>Desbloqueaste el tema <strong>${esc(tema.nombre)}</strong>.</p><button class="boton principal" data-accion="cerrar-hoja">Seguir</button>`);
     toast(`¡Subiste al nivel ${ahora}!`);
   } else if (ganado || mensaje) toast([mensaje, ganado ? `+${ganado} XP` : ''].filter(Boolean).join(' · '));
 }

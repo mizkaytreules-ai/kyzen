@@ -1,20 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, existsSync } from 'node:fs'
-import { PLANES, LIMITES, puede, xpConPlan, escudosUsados, escudosPorAplicar,
+import { PLANES, xpConPlan, escudosUsados, escudosPorAplicar,
   normalizarCodigo, codigoValido } from '../js/logica/pro.js'
 import { calcularRacha } from '../js/logica/racha.js'
 import { agregarAlSuper, textoSuper } from '../js/logica/super.js'
 
-test('planes, topes gratuitos y redondeo de XP', () => {
+test('planes y redondeo de XP', () => {
   assert.deepEqual(PLANES.map(p => [p.id, p.precio]), [['semanal', 39], ['mensual', 99], ['anual', 699]])
-  assert.deepEqual(LIMITES, { habitos: 5, analisis: 3, alacena: 3, rankeados: 3, metas: 1, capsulas: 1, apuntes: 20 })
-  for (const [tipo, n] of Object.entries(LIMITES)) {
-    assert.equal(puede(tipo, n - 1, false), true)
-    assert.equal(puede(tipo, n, false), false)
-    assert.equal(puede(tipo, n + 1, null), false)
-    assert.equal(puede(tipo, n + 1, true), true)
-  }
   assert.equal(xpConPlan(5, true), 8)
   assert.equal(xpConPlan(5, false), 5)
   assert.equal(xpConPlan(0, true), 0)

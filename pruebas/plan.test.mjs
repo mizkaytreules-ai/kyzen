@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { OBJETIVOS, actividadPorDias, ordenarRecetas, vasosRecomendados } from '../js/logica/plan.js';
 import { calcularMacros } from '../js/logica/nutricion.js';
 import { TIPOS, recordatoriosPorHorario, recordatoriosPendientes } from '../js/logica/recordatorios.js';
-import { FUNCIONES, desbloqueada, nuevasEntre, temaDisponible } from '../js/logica/desbloqueos.js';
-import { TEMAS } from '../js/logica/niveles.js';
+import { temaDisponible } from '../js/logica/desbloqueos.js';
+import { TEMAS, TEMAS_PRO } from '../js/logica/niveles.js';
 
 test('Sin peso, límites de vasos, redondeo y días de actividad', () => {
   for (const peso of [undefined, null, 0, -1, NaN]) {
@@ -110,22 +110,15 @@ test('Cada comida se identifica por su lugar en el horario', () => {
   }
 });
 
-test('Niveles 2, 3, 4, 5, 8 y 12, saltos y Modo Creador', () => {
-  const ids = ['tecnica', 'reemplazos'];
-  assert.deepEqual(FUNCIONES.map(f => f.id), ids);
-  for (const [nivel, cantidad] of [[2, 0], [3, 1], [4, 1], [5, 2], [8, 2], [12, 2]]) {
-    assert.deepEqual(ids.filter(id => desbloqueada(id, nivel, false)), ids.slice(0, cantidad));
-  }
-  for (const id of ids) assert.equal(desbloqueada(id, 1, true), true);
-  assert.deepEqual(nuevasEntre(3, 12), FUNCIONES.slice(1));
-  assert.deepEqual(nuevasEntre(3, 4), []);
-  assert.deepEqual(nuevasEntre(8, 8), []);
-});
-
-test('Temas por nivel y Modo Creador', () => {
+test('Temas por nivel, Modo Creador y exclusivos de PRO', () => {
   for (const { id, nivel } of TEMAS) {
     assert.equal(temaDisponible(id, nivel - 1, false), false);
     assert.equal(temaDisponible(id, nivel, false), true);
     assert.equal(temaDisponible(id, 1, true), true);
   }
+  for (const { id } of TEMAS_PRO) {
+    assert.equal(temaDisponible(id, 100, true), false, 'ni el nivel 100 ni el Modo Creador lo abren');
+    assert.equal(temaDisponible(id, 1, false, true), true);
+  }
+  assert.equal(temaDisponible('no-existe', 100, true, true), false);
 });

@@ -4,6 +4,7 @@ import { calcularRacha } from '../logica/racha.js';
 import { descubrimientos } from '../logica/espejo.js';
 import { xpTotal, TEMAS } from '../logica/niveles.js';
 import { vistas, acciones, PILARES, nivelActual, cabecera, pintar } from '../nucleo.js';
+import { tarjetaEspejoPro } from './espejo-pro.js';
 import { tarjetaMetas, tarjetaAvances } from './metas.js';
 import { esc, num, barra, fechaCorta, segmentos } from '../ui.js';
 
@@ -72,6 +73,7 @@ vistas.progreso = {
     </section>
     ${tarjetaMetas()}
     ${tarjetaEspejo()}
+    ${tarjetaEspejoPro()}
     ${tarjetaAvances()}
     ${tarjetaRadar()}
     <section class="tarjeta"><h2>Diario de reflexiones</h2>

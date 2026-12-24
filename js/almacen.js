@@ -2,6 +2,8 @@
 import { claveFecha } from './logica/fechas.js';
 import { recordatoriosPorHorario, TIPOS } from './logica/recordatorios.js';
 import { xpConPlan } from './logica/pro.js';
+import { TEMAS, TEMAS_PRO } from './logica/niveles.js';
+import { claveRespaldo, fechaDeClave, sobrantes } from './logica/respaldos.js';
 
 const CLAVE = 'kyzen';
 export const VERSION_ESTADO = 5;
@@ -150,7 +152,7 @@ export function normalizar(crudo) {
     },
     ajustes: {
       creador: v1 || a.creador === true,
-      tema: opcion(a.tema, ['inicio', 'disciplina', 'profesional', 'crecimiento', 'imparable', 'elite'], null),
+      tema: opcion(a.tema, [...TEMAS, ...TEMAS_PRO].map((t) => t.id), null),
       sonidoAviso: opcion(a.sonidoAviso, ['campana', 'pulso', 'silencio'], a.sonido === false ? 'silencio' : 'campana'), notificaciones: a.notificaciones !== false, camara: a.camara === true,
       ambiente: opcion(a.ambiente, ['lluvia', 'blanco', 'silencio'], 'lluvia'),
     },
@@ -208,7 +210,7 @@ export let estado = estadoInicial();
 export const avisos = { alFallar: () => {}, alCambiarFuera: () => {} };
 /** KYZEN PRO pertenece a este dispositivo: vale para todas sus cuentas y no viaja en el respaldo. */
 export const esPro = () => cuentas.pro !== null;
-export const cambiarPro = (activo) => { cuentas.pro = activo ? { desde: claveFecha() } : null; return guardarCuentas(); };
+export const cambiarPro = (activo) => { cuentas.pro = activo ? { desde: claveFecha() } : null; guardarPunto(); return guardarCuentas(); };
 /** XP que da una acción según el plan. */
 export const xpDe = (cantidad) => xpConPlan(cantidad, esPro());
 export const sesion = () => cuentas.lista.find((c) => c.id === cuentas.activa) ?? null;
@@ -279,6 +281,7 @@ export async function activar(id) {
   const guardado = await leer(claveEstado(id), `estado:${id}`, normalizar);
   cuentas.activa = id;
   estado = guardado ?? { ...estadoInicial(), perfil: { ...estadoInicial().perfil, nombre: sesion().nombre } };
+  guardarPunto();
   await guardarCuentas();
 }
 
@@ -335,6 +338,27 @@ export function quitarXP(clave, fecha = claveFecha()) { delete dia(fecha).xp[cla
 export function exportar() {
   return JSON.stringify({ app: 'KYZEN', exportado: new Date().toISOString(), ...estado }, null, 2);
 }
+
+// ---------- Respaldos automáticos (PRO): un punto por día en este dispositivo ----------
+/** Guarda cómo estaba todo al empezar el día. No retrasa ni interrumpe nada si falla. */
+export async function guardarPunto() {
+  if (!esPro() || !sesion() || !estado.bienvenida.completada) return;
+  const { id } = sesion();
+  const clave = claveRespaldo(id, claveFecha());
+  const json = JSON.stringify(estado);
+  try {
+    const claves = await enBD('readonly', (s) => s.getAllKeys());
+    if (claves.includes(clave)) return;
+    await enBD('readwrite', (s) => s.put(json, clave));
+    for (const k of sobrantes([...claves, clave], id)) await enBD('readwrite', (s) => s.delete(k));
+  } catch (e) { console.warn('KYZEN: sin respaldo automático.', e); }
+}
+/** Fechas con respaldo automático de esta cuenta, de la más reciente a la más antigua. */
+export async function puntos() {
+  const { id } = sesion();
+  return (await enBD('readonly', (s) => s.getAllKeys())).map((k) => fechaDeClave(k, id)).filter(Boolean).sort().reverse();
+}
+export const leerPunto = (fecha) => enBD('readonly', (s) => s.get(claveRespaldo(sesion().id, fecha)));
 
 /** Sustituye el estado por el del respaldo. */
 export function importar(json) {

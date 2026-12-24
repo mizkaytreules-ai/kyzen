@@ -1,5 +1,5 @@
 // Arranque y despacho de eventos.
-import { cargar, avisos } from './almacen.js';
+import { cargar, avisos, guardarPunto } from './almacen.js';
 import { claveFecha } from './logica/fechas.js';
 import { acciones, envios, cambios, pintar, ir } from './nucleo.js';
 import { $, cerrarHoja, toast, prepararAudio } from './ui.js';
@@ -46,7 +46,7 @@ avisos.alFallar = () => toast('No se pudo guardar. Exporta un respaldo y libera 
 avisos.alCambiarFuera = () => pintar();
 
 let hoy = claveFecha();
-const revisarDia = () => { if (!document.hidden && claveFecha() !== hoy) { hoy = claveFecha(); pintar(); } };
+const revisarDia = () => { if (!document.hidden && claveFecha() !== hoy) { hoy = claveFecha(); guardarPunto(); pintar(); } };
 document.addEventListener('visibilitychange', revisarDia);
 setInterval(revisarDia, 30000);
 
